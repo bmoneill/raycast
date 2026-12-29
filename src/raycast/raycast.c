@@ -1,6 +1,5 @@
 #include "raycast.h"
 
-#include <SDL3/SDL_oldnames.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -1202,7 +1201,7 @@ void raycast_rotate_camera(RaycastCamera* camera, float angle) {
  * @param color Pointer to the int to use for setting the draw color.
  */
 void raycast_set_draw_color(SDL_Renderer* renderer, const int* color) {
-#define c ((int32_t) *color)
+    uint32_t c = (uint32_t) *color;
     SDL_SetRenderDrawColor(renderer, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >> 24) & 0xFF);
 }
 
