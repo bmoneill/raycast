@@ -50,10 +50,12 @@ Demos will be located in the `build/demo` directory.
 <a name="testing"></a>
 ## Testing
 
+The tests also require [Ruby](https://www.ruby-lang.org/), which generates the test runner.
+
 ### Linux / macOS
 
 ```shell
-git submodule update
+git submodule update --init
 cmake -S . -B build -DTEST=ON
 cmake --build build
 cd build
