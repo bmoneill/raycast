@@ -13,6 +13,9 @@ static RaycastTexture* create_stone_texture(int, int);
 static RaycastTexture* create_wood_texture(int, int);
 static RaycastTexture* create_tile_texture(int, int);
 static RaycastTexture* create_panel_texture(int, int);
+static RaycastTexture* create_barrel_texture(int, int);
+static int             add_texture(Raycaster*, RaycastTexture*);
+static int             setup_scene(Raycaster*, int, int);
 
 int                    texturedDemoMap[] = {
     1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  -1, -1, -1,
@@ -35,34 +38,28 @@ int                    texturedDemoMap[] = {
 };
 
 int main(int argc, char* argv[]) {
-    int             w                        = 800;
-    int             h                        = 600;
-    int             mapWidth                 = 20;
-    int             mapLength                = 20;
-    int             fg                       = RED;
-    int             bg                       = BLACK;
-    int             bg2D                     = WHITE;
-    int             wall2D                   = BLUE;
-    SDL_Window*     window                   = NULL;
-    SDL_Renderer*   renderer                 = NULL;
-    Raycaster*      raycaster                = NULL;
-    RaycastTexture* brickTexture             = create_brick_texture(64, 64);
-    RaycastTexture* stoneTexture             = create_stone_texture(64, 64);
-    RaycastTexture* woodTexture              = create_wood_texture(64, 64);
-    RaycastTexture* checkerTexture           = create_checkered_texture(64, 64);
-    RaycastTexture* floorTexture             = create_tile_texture(64, 64);
-    RaycastTexture* ceilTexture              = create_panel_texture(64, 64);
-    int             running                  = 1;
-    int             keys[SDL_SCANCODE_COUNT] = { 0 };
-    int             draw                     = 1;
-    RaycastCamera   camera                   = { .posX   = 11.0f,
-                                                 .posY   = 11.5f,
-                                                 .dirX   = 1.0f,
-                                                 .dirY   = 0.0f,
-                                                 .planeX = 0.0f,
-                                                 .planeY = 0.66f,
-                                                 .fov    = 90 };
-    SDL_Event       event;
+    int           w                        = 800;
+    int           h                        = 600;
+    int           mapWidth                 = 20;
+    int           mapLength                = 20;
+    int           fg                       = RED;
+    int           bg                       = BLACK;
+    int           bg2D                     = WHITE;
+    int           wall2D                   = BLUE;
+    SDL_Window*   window                   = NULL;
+    SDL_Renderer* renderer                 = NULL;
+    Raycaster*    raycaster                = NULL;
+    int           running                  = 1;
+    int           keys[SDL_SCANCODE_COUNT] = { 0 };
+    int           draw                     = 1;
+    RaycastCamera camera                   = { .posX   = 11.5f,
+                                               .posY   = 11.5f,
+                                               .dirX   = 1.0f,
+                                               .dirY   = 0.0f,
+                                               .planeX = 0.0f,
+                                               .planeY = 1.0f,
+                                               .fov    = 90 };
+    SDL_Event     event;
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         fprintf(stderr, "Failed to initialize SDL: %s\n", SDL_GetError());
@@ -90,18 +87,13 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    raycaster->textured = 1;
-    raycast_add_texture(raycaster, brickTexture); // 0
-    raycast_add_texture(raycaster, stoneTexture); // 1
-    raycast_add_texture(raycaster, woodTexture); // 2
-    raycast_add_texture(raycaster, checkerTexture); // 3
-
-    RaycastRect fullMap = { 0.0f, 0.0f, (float) mapWidth, (float) mapLength };
-    raycast_add_floor(raycaster, floorTexture, &fullMap);
-    raycast_add_ceiling(raycaster, ceilTexture, &fullMap);
-
-    for (int i = 0; i < mapWidth * mapLength; i++) {
-        raycaster->map[i] = texturedDemoMap[i];
+    if (!setup_scene(raycaster, mapWidth, mapLength)) {
+        fprintf(stderr, "Failed to set up the scene\n");
+        raycast_destroy(raycaster);
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
     }
 
     while (running) {
@@ -137,6 +129,75 @@ int main(int argc, char* argv[]) {
     SDL_DestroyWindow(window);
     SDL_Quit();
     return 0;
+}
+
+/**
+ * @brief Add a texture to the raycaster, which then owns it
+ *
+ * The texture is destroyed if it cannot be added.
+ *
+ * @param raycaster The raycaster to add the texture to
+ * @param texture The texture to add, or NULL if it could not be created
+ * @return int 1 on success, 0 on failure
+ */
+static int add_texture(Raycaster* raycaster, RaycastTexture* texture) {
+    int count = raycaster->textureCount;
+    raycast_add_texture(raycaster, texture);
+    if (raycaster->textureCount == count) {
+        raycast_texture_destroy(texture);
+        return 0;
+    }
+    return 1;
+}
+
+/**
+ * @brief Fill the raycaster with the demo's textures, map and sprite
+ *
+ * @param raycaster The raycaster to set up
+ * @param mapWidth Width of the map
+ * @param mapLength Length of the map
+ * @return int 1 on success, 0 on failure
+ */
+static int setup_scene(Raycaster* raycaster, int mapWidth, int mapLength) {
+    RaycastRect fullMap = { 0.0f, 0.0f, (float) mapWidth, (float) mapLength };
+
+    // The IDs of the wall textures are the values used in texturedDemoMap
+    if (!add_texture(raycaster, create_brick_texture(64, 64)) // 0
+        || !add_texture(raycaster, create_stone_texture(64, 64)) // 1
+        || !add_texture(raycaster, create_wood_texture(64, 64)) // 2
+        || !add_texture(raycaster, create_checkered_texture(64, 64))) { // 3
+        return 0;
+    }
+
+    RaycastTexture* floorTexture = create_tile_texture(64, 64);
+    if (!add_texture(raycaster, floorTexture)) {
+        return 0;
+    }
+    raycast_add_floor(raycaster, floorTexture, &fullMap);
+
+    RaycastTexture* ceilTexture = create_panel_texture(64, 64);
+    if (!add_texture(raycaster, ceilTexture)) {
+        return 0;
+    }
+    raycast_add_ceiling(raycaster, ceilTexture, &fullMap);
+
+    RaycastTexture* barrelTexture = create_barrel_texture(64, 64);
+    if (!add_texture(raycaster, barrelTexture)) {
+        return 0;
+    }
+
+    RaycastSprite* barrel = raycast_sprite_create(14.5f, 10.5f, barrelTexture, 1);
+    raycast_add_sprite(raycaster, barrel);
+    if (raycaster->spriteCount == 0) {
+        raycast_sprite_destroy(barrel);
+        return 0;
+    }
+
+    raycaster->textured = 1;
+    for (int i = 0; i < mapWidth * mapLength; i++) {
+        raycaster->map[i] = texturedDemoMap[i];
+    }
+    return 1;
 }
 
 /**
@@ -329,6 +390,53 @@ static RaycastTexture* create_panel_texture(int width, int height) {
                 int b                          = CLAMP((panel_color & 0xFF) + variation);
                 texture->pixels[y * width + x] = 0xFF000000 | (r << 16) | (g << 8) | b;
             }
+        }
+    }
+
+    return texture;
+}
+
+/**
+ * @brief Create a barrel texture for a sprite: wooden staves with metal bands.
+ *
+ * The barrel stands on the bottom edge of the texture.  The pixels around it are
+ * left transparent.
+ *
+ * @param width  Width of the texture
+ * @param height Height of the texture
+ * @return RaycastTexture* The created barrel texture
+ */
+static RaycastTexture* create_barrel_texture(int width, int height) {
+    RaycastTexture* texture = raycast_texture_create(width, height);
+    if (!texture)
+        return NULL;
+
+    int wood_color    = 0xFF9C6B30; /* brown */
+    int band_color    = 0xFF6E6E78; /* grey metal */
+    int top           = height * 2 / 5;
+    int barrel_height = height - top;
+
+    for (int y = top; y < height; y++) {
+        /* Vertical position on the barrel, from -1 at the top to 1 at the bottom */
+        float v          = 2.0f * (y - top + 0.5f) / barrel_height - 1.0f;
+        float half_width = width * (0.28f - 0.06f * v * v);
+        int   is_band    = fabsf(fabsf(v) - 0.6f) < 0.1f;
+
+        for (int x = 0; x < width; x++) {
+            /* Horizontal position on the barrel, from -1 to 1 */
+            float u = (x + 0.5f - width / 2.0f) / half_width;
+            if (fabsf(u) > 1.0f)
+                continue;
+
+            int   color = is_band ? band_color : wood_color;
+            float shade = 1.0f - 0.6f * u * u;
+            if (!is_band && x % 6 == 0)
+                shade *= 0.7f; /* gap between staves */
+
+            int r                          = (int) (((color >> 16) & 0xFF) * shade);
+            int g                          = (int) (((color >> 8) & 0xFF) * shade);
+            int b                          = (int) ((color & 0xFF) * shade);
+            texture->pixels[y * width + x] = 0xFF000000 | (r << 16) | (g << 8) | b;
         }
     }
 
