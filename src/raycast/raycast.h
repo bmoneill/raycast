@@ -112,9 +112,9 @@ typedef struct {
     float posY; //!< Y coordinate
     float dirX; //!< Direction vector x
     float dirY; //!< Direction vector y
-    float planeX; //!< Camera plane x
-    float planeY; //!< Camera plane y
-    int   fov; //!< Field of view in degrees
+    float planeX; //!< Camera plane x (not used by rendering, which derives the plane from fov)
+    float planeY; //!< Camera plane y (not used by rendering, which derives the plane from fov)
+    int   fov; //!< Horizontal field of view in degrees (rendering limits it to 1-179)
 } RaycastCamera;
 
 float           raycast_cast(Raycaster*, float, float, float, int*);
