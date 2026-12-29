@@ -112,11 +112,15 @@ int main(int argc, char* argv[]) {
                 keys[event.key.scancode] = 1;
             } else if (event.type == SDL_EVENT_KEY_UP) {
                 keys[event.key.scancode] = 0;
+            } else if (event.type == SDL_EVENT_WINDOW_RESIZED
+                       || event.type == SDL_EVENT_WINDOW_EXPOSED) {
+                draw = 1;
             }
         }
         handle_keypresses(keys, &camera, raycaster, 0.1f, &draw);
 
         if (draw) {
+            SDL_GetWindowSize(window, &w, &h);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
             raycast_render_textured(raycaster, &camera, renderer, w, h, &bg);
