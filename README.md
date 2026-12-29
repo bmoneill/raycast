@@ -1,5 +1,5 @@
 <div align="center">
-    <h1><b>raycast</b>
+    <h1><b>raycast</b></h1>
     <h4>A Raycasting engine using SDL3.</h4>
     <a href="https://github.com/bmoneill/raycast/actions/workflows/ci-linux.yml"><img src="https://github.com/bmoneill/raycast/actions/workflows/ci-linux.yml/badge.svg?branch=main" alt="Linux CI status" /></a>
     <a href="https://github.com/bmoneill/raycast/actions/workflows/ci-macos.yml"><img src="https://github.com/bmoneill/raycast/actions/workflows/ci-macos.yml/badge.svg?branch=main" alt="macOS CI status" /></a>
@@ -12,19 +12,20 @@
 
 - [Overview](#overview)
 - [Building](#building)
-- [Requirements](#requirements)
 - [Testing](#testing)
 - [Showcase](#showcase)
-- [Library Documentation](#documentation)
+- [Documentation](#documentation)
 - [Further Reading](#further-reading)
 - [Bugs](#bugs)
 - [License](#license)
 
+<a name="overview"></a>
 ## Overview
 
 This is a Raycasting engine using SDL3, with support for 3-D textured and untextured
 rendering, as well as 2-D top-down "minimap" rendering.
 
+<a name="building"></a>
 ## Building
 
 ### Requirements
@@ -46,6 +47,7 @@ cmake --install build
 
 Demos will be located in the `build/demo` directory.
 
+<a name="testing"></a>
 ## Testing
 
 ### Linux / macOS
@@ -58,22 +60,27 @@ cd build
 ctest --verbose
 ```
 
+<a name="showcase"></a>
 ## Showcase
 
 ![Textured 3D View](https://github.com/bmoneill/largegifs/blob/main/raycast-demo.gif?raw=true)
 
+<a name="documentation"></a>
 ## Documentation
 
 [Library documentation is available here](https://bmoneill.github.io/raycast/).
 
+<a name="further-reading"></a>
 ## Further Reading
 
 - [Lode's Computer Graphics Tutorial](https://lodev.org/cgtutor/raycasting.html)
 
+<a name="bugs"></a>
 ## Bugs
 
 If you find a bug, submit an issue, PR, or email me with a description and/or patch.
 
+<a name="license"></a>
 ## License
 
 Copyright (c) 2025-2026 Ben O'Neill <ben@oneill.sh>. This work is released under
