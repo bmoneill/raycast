@@ -164,19 +164,36 @@ void raycast_cast_textured(Raycaster* raycaster, float x, float y, float angle, 
 }
 
 /**
+ * @brief Check whether a 2D array of ints can be allocated and indexed with an int.
+ *
+ * @param width Width of the array.
+ * @param height Height of the array.
+ * @return true if both dimensions are positive and the size in bytes fits in an int.
+ */
+static bool is_valid_size(int width, int height) {
+    return width > 0 && height > 0 && width <= INT32_MAX / (int) sizeof(int) / height;
+}
+
+/**
  * @brief Create a new texture.
  *
- * @param width Width of the texture.
- * @param height Height of the texture.
- * @return The newly allocated texture, or NULL on failure.
+ * All pixels are initially transparent (0x00000000).
+ *
+ * @param width Width of the texture. Must be positive.
+ * @param height Height of the texture. Must be positive.
+ * @return The newly allocated texture, or NULL on failure or if the size is invalid.
  */
 RaycastTexture* raycast_texture_create(int width, int height) {
+    if (!is_valid_size(width, height)) {
+        return NULL;
+    }
+
     RaycastTexture* texture = (RaycastTexture*) malloc(sizeof(RaycastTexture));
     if (!texture) {
         return NULL;
     }
 
-    texture->pixels = (int*) calloc(width * height, sizeof(int));
+    texture->pixels = (int*) calloc((size_t) width * height, sizeof(int));
     if (!texture->pixels) {
         free(texture);
         return NULL;
@@ -454,35 +471,35 @@ bool raycast_collides(Raycaster* raycaster, float x, float y) {
 }
 
 /**
+ * @brief Free everything a Raycaster owns, but not the Raycaster itself.
+ *
+ * @param raycaster The Raycaster instance to clean up.
+ */
+static void free_contents(Raycaster* raycaster) {
+    free(raycaster->map);
+    free(raycaster->floorMap);
+    free(raycaster->ceilMap);
+    for (int i = 0; i < raycaster->textureCount; i++) {
+        raycast_texture_destroy(raycaster->textures[i]);
+    }
+    free(raycaster->textures);
+    for (int i = 0; i < raycaster->spriteCount; i++) {
+        raycast_sprite_destroy(raycaster->sprites[i]);
+    }
+    free(raycaster->sprites);
+}
+
+/**
  * @brief Destroy a Raycaster instance.
  *
- * This function frees the memory allocated for the Raycaster instance and its map.
+ * This function frees the Raycaster instance, its maps, and all textures and sprites that
+ * have been added to it. The instance must have been allocated by raycast_init() or malloc().
  *
  * @param raycaster The Raycaster instance to destroy.
  */
 void raycast_destroy(Raycaster* raycaster) {
     if (raycaster) {
-        if (raycaster->map) {
-            free(raycaster->map);
-        }
-        if (raycaster->floorMap) {
-            free(raycaster->floorMap);
-        }
-        if (raycaster->ceilMap) {
-            free(raycaster->ceilMap);
-        }
-        if (raycaster->textures) {
-            for (int i = 0; i < raycaster->textureCount; i++) {
-                raycast_texture_destroy(raycaster->textures[i]);
-            }
-            free(raycaster->textures);
-        }
-        if (raycaster->sprites) {
-            for (int i = 0; i < raycaster->spriteCount; i++) {
-                raycast_sprite_destroy(raycaster->sprites[i]);
-            }
-            free(raycaster->sprites);
-        }
+        free_contents(raycaster);
         free(raycaster);
     }
 }
@@ -525,10 +542,11 @@ void raycast_erase(Raycaster* raycaster, const RaycastRect* rect) {
  * @brief Initialize a Raycaster instance.
  *
  * This function allocates a new Raycaster instance and initializes it with the specified width and height.
+ * All wall, floor and ceiling cells are initially empty.
  *
- * @param w The width of the Raycaster map.
- * @param h The height of the Raycaster map.
- * @return The newly allocated Raycaster instance, or NULL on failure.
+ * @param w The width of the Raycaster map. Must be positive.
+ * @param h The height of the Raycaster map. Must be positive.
+ * @return The newly allocated Raycaster instance, or NULL on failure or if the size is invalid.
  */
 Raycaster* raycast_init(int w, int h) {
     Raycaster* raycaster = (Raycaster*) calloc(1, sizeof(Raycaster));
@@ -550,52 +568,43 @@ Raycaster* raycast_init(int w, int h) {
  * @brief (Re-)Initialize an allocated raycaster instance.
  *
  * This function initializes or re-initializes a pre-allocated Raycaster instance with the specified width and height.
- * If the instance already has an allocated map, it will be freed before allocating a new one.
+ * All wall, floor and ceiling cells are initially empty.
+ *
+ * The instance must be zeroed (e.g. allocated with calloc()) before it is initialized for the first time.
+ * When an instance is re-initialized, its maps and all textures and sprites that have been added to it are freed.
+ * On failure the instance is left unchanged.
  *
  * @param raycaster The Raycaster to initialize.
- * @param w The width of the Raycaster map.
- * @param h The height of the Raycaster map.
- * @return 0 on success, 1 on memory allocation failure.
+ * @param w The width of the Raycaster map. Must be positive.
+ * @param h The height of the Raycaster map. Must be positive.
+ * @return 0 on success, 1 on memory allocation failure or if an argument is invalid.
  */
 int raycast_init_ptr(Raycaster* raycaster, int w, int h) {
-    if (raycaster->map) {
-        free(raycaster->map);
-    }
-    if (raycaster->floorMap) {
-        free(raycaster->floorMap);
-        raycaster->floorMap = NULL;
-    }
-    if (raycaster->ceilMap) {
-        free(raycaster->ceilMap);
-        raycaster->ceilMap = NULL;
-    }
-
-    raycaster->map = (int*) malloc(w * h * sizeof(int));
-    if (!raycaster->map) {
+    if (!raycaster || !is_valid_size(w, h)) {
         return 1;
     }
 
-    raycaster->floorMap = (int*) malloc(w * h * sizeof(int));
-    if (!raycaster->floorMap) {
-        free(raycaster->map);
-        raycaster->map = NULL;
-        return 1;
-    }
-
-    raycaster->ceilMap = (int*) malloc(w * h * sizeof(int));
-    if (!raycaster->ceilMap) {
-        free(raycaster->map);
-        free(raycaster->floorMap);
-        raycaster->map      = NULL;
-        raycaster->floorMap = NULL;
+    size_t size     = (size_t) w * h * sizeof(int);
+    int*   map      = (int*) malloc(size);
+    int*   floorMap = (int*) malloc(size);
+    int*   ceilMap  = (int*) malloc(size);
+    if (!map || !floorMap || !ceilMap) {
+        free(map);
+        free(floorMap);
+        free(ceilMap);
         return 1;
     }
 
     for (int i = 0; i < w * h; i++) {
-        raycaster->floorMap[i] = RAYCAST_EMPTY;
-        raycaster->ceilMap[i]  = RAYCAST_EMPTY;
+        map[i]      = RAYCAST_EMPTY;
+        floorMap[i] = RAYCAST_EMPTY;
+        ceilMap[i]  = RAYCAST_EMPTY;
     }
 
+    free_contents(raycaster);
+    raycaster->map          = map;
+    raycaster->floorMap     = floorMap;
+    raycaster->ceilMap      = ceilMap;
     raycaster->width        = w;
     raycaster->height       = h;
     raycaster->textures     = NULL;
