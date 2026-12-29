@@ -31,6 +31,20 @@ static int compare_sprite_order(const void* a, const void* b) {
 }
 
 /**
+ * @brief Check whether a map cell value means that the cell is empty.
+ *
+ * Textured maps may also use -1, which is not a valid texture ID. In untextured maps -1 is
+ * opaque white.
+ *
+ * @param raycaster The Raycaster instance containing the map.
+ * @param cell The value of the map cell.
+ * @return true if the cell is empty, false if it is a wall.
+ */
+static bool is_empty(const Raycaster* raycaster, int cell) {
+    return cell == RAYCAST_EMPTY || (raycaster->textured && cell == -1);
+}
+
+/**
  * @brief Cast a ray from a point at a given angle and return the distance to the first non-black pixel.
  *
  * This function simulates raycasting by moving step-by-step from the starting point in the specified direction
@@ -52,7 +66,7 @@ float raycast_cast(Raycaster* raycaster, float x, float y, float angle, int* hit
            && currentY < raycaster->height) {
         int mapX = (int) currentX;
         int mapY = (int) currentY;
-        if (raycaster->map[mapY * raycaster->width + mapX] != -1) {
+        if (!is_empty(raycaster, raycaster->map[mapY * raycaster->width + mapX])) {
             float dx  = currentX - x;
             float dy  = currentY - y;
             *hitColor = raycaster->map[mapY * raycaster->width + mapX];
@@ -127,7 +141,7 @@ void raycast_cast_textured(Raycaster* raycaster, float x, float y, float angle, 
             break;
         }
 
-        if (raycaster->map[mapY * raycaster->width + mapX] != RAYCAST_EMPTY) {
+        if (!is_empty(raycaster, raycaster->map[mapY * raycaster->width + mapX])) {
             hitWall = true;
         }
     }
@@ -447,7 +461,7 @@ bool raycast_collides(Raycaster* raycaster, float x, float y) {
     }
     int mapX = (int) x;
     int mapY = (int) y;
-    if (raycaster->map[mapY * raycaster->width + mapX] != -1) {
+    if (!is_empty(raycaster, raycaster->map[mapY * raycaster->width + mapX])) {
         return true;
     }
     return false;
@@ -518,7 +532,8 @@ void raycast_draw(Raycaster* raycaster, const RaycastRect* rect, const int* colo
  * @param rect The rectangle area to erase, defined by its top-left point and size.
  */
 void raycast_erase(Raycaster* raycaster, const RaycastRect* rect) {
-    raycast_draw(raycaster, rect, &RAYCAST_EMPTY);
+    int empty = RAYCAST_EMPTY;
+    raycast_draw(raycaster, rect, &empty);
 }
 
 /**
@@ -1015,7 +1030,7 @@ void raycast_render_2d(Raycaster*           raycaster,
         for (int y = 0; y < raycaster->height; y++) {
             for (int x = 0; x < raycaster->width; x++) {
                 int textureID = raycaster->map[y * raycaster->width + x];
-                if (textureID == -1) {
+                if (is_empty(raycaster, textureID)) {
                     raycast_set_draw_color(renderer, background);
                     SDL_FRect rect = { ((float) x) * scale, ((float) y) * scale, scale, scale };
                     SDL_RenderFillRect(renderer, &rect);
@@ -1030,7 +1045,7 @@ void raycast_render_2d(Raycaster*           raycaster,
         for (int y = 0; y < raycaster->height; y++) {
             for (int x = 0; x < raycaster->width; x++) {
                 int color = raycaster->map[y * raycaster->width + x];
-                raycast_set_draw_color(renderer, (color == RAYCAST_EMPTY) ? background : &color);
+                raycast_set_draw_color(renderer, is_empty(raycaster, color) ? background : &color);
                 SDL_RenderPoint(renderer, ((float) x) * scale, ((float) y) * scale);
             }
         }

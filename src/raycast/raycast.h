@@ -10,8 +10,10 @@
 
 /**
  * @brief Raycast empty (transparent) color
+ *
+ * The alpha is 0, so no opaque color is equal to it, and the value is too large to be a texture ID.
  */
-static const int RAYCAST_EMPTY = -1;
+#define RAYCAST_EMPTY 0x00FFFFFE
 
 /**
  * @brief Sprite collision radius in world units.
