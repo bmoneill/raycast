@@ -205,6 +205,41 @@ RaycastTexture* raycast_texture_create(int width, int height) {
 }
 
 /**
+ * @brief Load a texture from a BMP file.
+ *
+ * Pixels are converted to ARGB.  Images without an alpha channel are opaque.
+ *
+ * @param path Path of the BMP file.
+ * @return The newly allocated texture, or NULL on failure.
+ */
+RaycastTexture* raycast_texture_load_file(const char* path) {
+    if (!path) {
+        return NULL;
+    }
+
+    SDL_Surface* loaded = SDL_LoadBMP(path);
+    if (!loaded) {
+        return NULL;
+    }
+    SDL_Surface* surface = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_ARGB8888);
+    SDL_DestroySurface(loaded);
+    if (!surface) {
+        return NULL;
+    }
+
+    RaycastTexture* texture = raycast_texture_create(surface->w, surface->h);
+    if (texture) {
+        for (int y = 0; y < surface->h; y++) {
+            SDL_memcpy(texture->pixels + y * surface->w,
+                       (const Uint8*) surface->pixels + (size_t) y * surface->pitch,
+                       surface->w * sizeof(int));
+        }
+    }
+    SDL_DestroySurface(surface);
+    return texture;
+}
+
+/**
  * @brief Destroy a texture.
  *
  * A texture that has been added to a raycaster must be removed with
@@ -296,8 +331,8 @@ int raycast_remove_texture(Raycaster* raycaster, RaycastTexture* texture) {
  * silently ignored.
  *
  * The texture pointer itself is the only thing needed here — it can be
- * created programmatically with raycast_texture_create() or, in the future,
- * loaded from a file with a helper such as raycast_texture_load_file().
+ * created programmatically with raycast_texture_create() or loaded from a
+ * BMP file with raycast_texture_load_file().
  *
  * @param raycaster The raycaster instance.
  * @param texture   Texture to use for the floor in this region.
@@ -586,6 +621,53 @@ void raycast_destroy(Raycaster* raycaster) {
     if (raycaster) {
         free_contents(raycaster);
         free(raycaster);
+    }
+}
+
+/**
+ * @brief Get the value of a map cell.
+ *
+ * @param raycaster The Raycaster instance to read from.
+ * @param x The x coordinate of the cell.
+ * @param y The y coordinate of the cell.
+ * @return The ARGB color of the cell (texture ID in textured mode), or RAYCAST_EMPTY if the cell
+ *         is empty or outside the map.
+ */
+int raycast_get_cell(Raycaster* raycaster, int x, int y) {
+    if (!raycaster || x < 0 || x >= raycaster->width || y < 0 || y >= raycaster->height) {
+        return RAYCAST_EMPTY;
+    }
+    return raycaster->map[y * raycaster->width + x];
+}
+
+/**
+ * @brief Set the value of a map cell.
+ *
+ * @param raycaster The Raycaster instance to modify.
+ * @param x The x coordinate of the cell.
+ * @param y The y coordinate of the cell.
+ * @param value The ARGB color of the cell (texture ID in textured mode), or RAYCAST_EMPTY.
+ * @return 0 on success, 1 if the cell is outside the map.
+ */
+int raycast_set_cell(Raycaster* raycaster, int x, int y, int value) {
+    if (!raycaster || x < 0 || x >= raycaster->width || y < 0 || y >= raycaster->height) {
+        return 1;
+    }
+    raycaster->map[y * raycaster->width + x] = value;
+    return 0;
+}
+
+/**
+ * @brief Set whether map cells hold texture IDs or colors.
+ *
+ * Existing map cells are not converted.
+ *
+ * @param raycaster The Raycaster instance to modify.
+ * @param textured Non-zero if map cells hold texture IDs, 0 if they hold ARGB colors.
+ */
+void raycast_set_textured(Raycaster* raycaster, int textured) {
+    if (raycaster) {
+        raycaster->textured = textured;
     }
 }
 

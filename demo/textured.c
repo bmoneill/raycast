@@ -255,7 +255,7 @@ static RaycastTexture* create_wood_texture(int width, int height) {
  * @brief Create a floor tile texture: light stone squares with darker grout lines.
  *
  * This texture is intended for flat floors.  It can be replaced by a file-loaded
- * texture via a future raycast_texture_load_file() without changing any other code.
+ * texture via raycast_texture_load_file() without changing any other code.
  *
  * @param width  Width of the texture
  * @param height Height of the texture
@@ -295,7 +295,7 @@ static RaycastTexture* create_tile_texture(int width, int height) {
  * @brief Create a ceiling panel texture: dark grey metal panels with seam lines.
  *
  * This texture is intended for flat ceilings.  It can be replaced by a file-loaded
- * texture via a future raycast_texture_load_file() without changing any other code.
+ * texture via raycast_texture_load_file() without changing any other code.
  *
  * @param width  Width of the texture
  * @param height Height of the texture

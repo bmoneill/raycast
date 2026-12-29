@@ -121,6 +121,7 @@ extern "C" {
 float raycast_cast(Raycaster* raycaster, float x, float y, float angle, int* hitColor);
 void  raycast_cast_textured(Raycaster* raycaster, float x, float y, float angle, RaycastHit* hit);
 RaycastTexture* raycast_texture_create(int width, int height);
+RaycastTexture* raycast_texture_load_file(const char* path);
 void            raycast_texture_destroy(RaycastTexture* texture);
 int             raycast_add_texture(Raycaster* raycaster, RaycastTexture* texture);
 int             raycast_remove_texture(Raycaster* raycaster, RaycastTexture* texture);
@@ -136,6 +137,9 @@ void           raycast_sprite_set_texture(RaycastSprite* sprite, RaycastTexture*
 bool           raycast_collides(Raycaster* raycaster, float x, float y);
 bool           raycast_collides_sprites(Raycaster* raycaster, float x, float y);
 void           raycast_destroy(Raycaster* raycaster);
+int            raycast_get_cell(Raycaster* raycaster, int x, int y);
+int            raycast_set_cell(Raycaster* raycaster, int x, int y, int value);
+void           raycast_set_textured(Raycaster* raycaster, int textured);
 void           raycast_draw(Raycaster* raycaster, const RaycastRect* rect, const int* color);
 void           raycast_erase(Raycaster* raycaster, const RaycastRect* rect);
 Raycaster*     raycast_init(int w, int h);
