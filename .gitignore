@@ -1,5 +1,6 @@
 vgcore.*
 build/
+docs/
 
 # Editor stuff
 .clangd
