@@ -12,6 +12,7 @@
 
 - [Overview](#overview)
 - [Building](#building)
+- [Demos](#demos)
 - [Testing](#testing)
 - [Showcase](#showcase)
 - [Documentation](#documentation)
@@ -23,7 +24,8 @@
 ## Overview
 
 This is a Raycasting engine using SDL3, with support for 3-D textured and untextured
-rendering, as well as 2-D top-down "minimap" rendering.
+rendering, as well as 2-D top-down "minimap" rendering. Textured rendering includes
+floors, ceilings, and sprites.
 
 <a name="building"></a>
 ## Building
@@ -33,6 +35,9 @@ rendering, as well as 2-D top-down "minimap" rendering.
 - [CMake](https://cmake.org/) 3.31.6 or higher
 - A C99-compatible C compiler (e.g. GCC, Clang)
 - [SDL3](https://wiki.libsdl.org/SDL3/FrontPage)
+
+If SDL3 is not installed, CMake downloads it from GitHub and builds it along with
+the library.
 
 ### Linux / macOS / Windows (WSL or MinGW)
 
@@ -45,7 +50,34 @@ cmake --build build
 cmake --install build
 ```
 
-Demos will be located in the `build/demo` directory.
+<a name="demos"></a>
+## Demos
+
+Demos will be located in the `build/demo` directory. `textured` renders textured walls,
+floors, and ceilings. `untextured` renders walls in plain colors. Both draw a minimap
+in the top left corner.
+
+### Controls
+
+| Key     | Action                |
+|---------|-----------------------|
+| `W`/`S` | Move forward/backward |
+| `A`/`D` | Move left/right       |
+| `Q`/`E` | Turn left/right       |
+
+### Options
+
+`untextured` takes the following options:
+
+| Option      | Description                                            |
+|-------------|--------------------------------------------------------|
+| `-w width`  | Window width in pixels (default: 800)                  |
+| `-h height` | Window height in pixels (default: 600)                 |
+| `-f color`  | Color of the rays on the minimap (default: `FFFF0000`) |
+| `-b color`  | Background color (default: `FF000000`)                 |
+| `-v`        | Print the library version and exit                     |
+
+Colors are hexadecimal ARGB values.
 
 <a name="testing"></a>
 ## Testing
