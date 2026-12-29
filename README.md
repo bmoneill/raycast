@@ -13,6 +13,7 @@
 - [Overview](#overview)
 - [Building](#building)
 - [Demos](#demos)
+- [Example](#example)
 - [Testing](#testing)
 - [Showcase](#showcase)
 - [Documentation](#documentation)
@@ -78,6 +79,71 @@ in the top left corner.
 | `-v`        | Print the library version and exit                     |
 
 Colors are hexadecimal ARGB values.
+
+<a name="example"></a>
+## Example
+
+This program draws a room with a pillar in it and shows it until the window is closed.
+
+```c
+#include "raycast/raycast.h"
+
+int main(int argc, char* argv[]) {
+    int           background  = 0xFF000000;
+    int           wallColor   = 0xFF0000FF;
+    int           pillarColor = 0xFF00FF00;
+    RaycastRect   map         = { 0.0f, 0.0f, 10.0f, 10.0f };
+    RaycastRect   room        = { 1.0f, 1.0f, 8.0f, 8.0f };
+    RaycastRect   pillar      = { 6.0f, 3.0f, 1.0f, 1.0f };
+    SDL_Window*   window      = NULL;
+    SDL_Renderer* renderer    = NULL;
+    SDL_Event     event;
+
+    // The direction is a unit vector. The plane is perpendicular to it, with length tan(fov / 2).
+    RaycastCamera camera = { .posX   = 2.5f,
+                             .posY   = 5.0f,
+                             .dirX   = 1.0f,
+                             .dirY   = 0.0f,
+                             .planeX = 0.0f,
+                             .planeY = 1.0f,
+                             .fov    = 90 };
+
+    if (!SDL_Init(SDL_INIT_VIDEO)
+        || !SDL_CreateWindowAndRenderer("Example", 800, 600, 0, &window, &renderer)) {
+        SDL_Log("Failed to start SDL: %s", SDL_GetError());
+        return 1;
+    }
+
+    Raycaster* raycaster = raycast_init(10, 10);
+    if (!raycaster) {
+        SDL_Log("Failed to create raycaster");
+        return 1;
+    }
+
+    // Fill the map with walls, then clear the room. Cleared cells are RAYCAST_EMPTY.
+    raycast_draw(raycaster, &map, &wallColor);
+    raycast_erase(raycaster, &room);
+    raycast_draw(raycaster, &pillar, &pillarColor);
+
+    while (SDL_WaitEvent(&event) && event.type != SDL_EVENT_QUIT) {
+        raycast_render(raycaster, &camera, renderer, 800, 600, &background);
+        SDL_RenderPresent(renderer);
+    }
+
+    raycast_destroy(raycaster);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}
+```
+
+To build it, save it as `example.c` in the root of the repository and build the library.
+Then, with SDL3 and pkg-config installed, run:
+
+```shell
+cc example.c -o example -Isrc build/src/libraycast_static.a $(pkg-config --cflags --libs sdl3) -lm
+```
 
 <a name="testing"></a>
 ## Testing
