@@ -1083,18 +1083,46 @@ void raycast_render_textured(Raycaster*           raycaster,
 }
 
 /**
+ * @brief Fill a rectangle of map cells in 2D mode with the current draw color.
+ *
+ * The edges are rounded down to whole pixels so that neighboring cells leave no gaps, and the
+ * rectangle is at least one pixel wide and high.
+ *
+ * @param renderer The SDL_Renderer to use for rendering.
+ * @param x The x coordinate of the first cell.
+ * @param y The y coordinate of the first cell.
+ * @param w The number of cells in each row.
+ * @param h The number of rows.
+ * @param scale The size of a cell in pixels.
+ */
+static void render_cells(SDL_Renderer* renderer, int x, int y, int w, int h, float scale) {
+    SDL_FRect rect = { floorf(x * scale), floorf(y * scale), 0.0f, 0.0f };
+    rect.w         = SDL_max(floorf((x + w) * scale) - rect.x, 1.0f);
+    rect.h         = SDL_max(floorf((y + h) * scale) - rect.y, 1.0f);
+    if (rect.w == 1.0f && rect.h == 1.0f) {
+        SDL_RenderPoint(renderer, rect.x, rect.y); // Faster than a rectangle
+    } else {
+        SDL_RenderFillRect(renderer, &rect);
+    }
+}
+
+/**
  * @brief Render the Raycaster map in 2D mode to the display.
  *
- * This function renders the Raycaster map in a 2D view using the provided SDL_Renderer.
+ * This function renders the Raycaster map in a 2D view using the provided SDL_Renderer, with the
+ * rays that raycast_render() and raycast_render_textured() cast from the camera.
+ *
+ * Nothing is drawn if raycaster, camera or renderer is NULL or the scale is not positive.
  *
  * @param raycaster The Raycaster instance to render.
- * @param camera The camera settings for rendering (currently unused).
+ * @param camera The camera whose position, direction and field of view the rays show.
  * @param renderer The SDL_Renderer to use for rendering.
- * @param w The width of the rendering area.
- * @param scale The scale factor for rendering the map.
- * @param background The background color to use for empty spaces.
- * @param wallColor The color to use for textures.
- * @param rayColor The color to use for rendering rays.
+ * @param w The number of rays to draw across the field of view.
+ * @param scale The size of a map cell in pixels.
+ * @param background The color to use for empty cells, or NULL to leave them undrawn.
+ * @param wallColor The color to use for the walls of a textured map, or NULL to leave them undrawn.
+ *                  Untextured maps use the color of each cell instead.
+ * @param rayColor The color to use for rendering rays, or NULL to draw no rays.
  */
 void raycast_render_2d(Raycaster*           raycaster,
                        const RaycastCamera* camera,
@@ -1104,48 +1132,51 @@ void raycast_render_2d(Raycaster*           raycaster,
                        const int*           background,
                        const int*           wallColor,
                        const int*           rayColor) {
+    if (!raycaster || !camera || !renderer || !(scale > 0.0f)) {
+        return;
+    }
+
     // Render the map
-    if (raycaster->textured) {
-        for (int y = 0; y < raycaster->height; y++) {
-            for (int x = 0; x < raycaster->width; x++) {
-                int textureID = raycaster->map[y * raycaster->width + x];
-                if (is_empty(raycaster, textureID)) {
-                    raycast_set_draw_color(renderer, background);
-                    SDL_FRect rect = { ((float) x) * scale, ((float) y) * scale, scale, scale };
-                    SDL_RenderFillRect(renderer, &rect);
-                } else {
-                    raycast_set_draw_color(renderer, wallColor);
-                    SDL_FRect rect = { ((float) x) * scale, ((float) y) * scale, scale, scale };
-                    SDL_RenderFillRect(renderer, &rect);
-                }
+    if (background) {
+        raycast_set_draw_color(renderer, background);
+        render_cells(renderer, 0, 0, raycaster->width, raycaster->height, scale);
+    }
+    for (int y = 0; y < raycaster->height; y++) {
+        const int* row = raycaster->map + y * raycaster->width;
+        int        end;
+        for (int x = 0; x < raycaster->width; x = end) {
+            // Draw neighboring cells with the same value as one rectangle
+            end = x + 1;
+            while (end < raycaster->width && row[end] == row[x]) {
+                end++;
             }
-        }
-    } else {
-        for (int y = 0; y < raycaster->height; y++) {
-            for (int x = 0; x < raycaster->width; x++) {
-                int color = raycaster->map[y * raycaster->width + x];
-                raycast_set_draw_color(renderer, is_empty(raycaster, color) ? background : &color);
-                SDL_RenderPoint(renderer, ((float) x) * scale, ((float) y) * scale);
+
+            const int* color = raycaster->textured ? wallColor : &row[x];
+            if (color && !is_empty(raycaster, row[x])) {
+                raycast_set_draw_color(renderer, color);
+                render_cells(renderer, x, y, end - x, 1, scale);
             }
         }
     }
 
     // Render the rays
-    int hit = RAYCAST_EMPTY;
+    if (!rayColor) {
+        return;
+    }
     raycast_set_draw_color(renderer, rayColor);
-    float direction = atan2f(camera->dirY, camera->dirX) * (180.0f / M_PI);
-    float startX    = direction - (camera->fov / 2);
-    float endX      = direction + (camera->fov / 2);
-    for (float angle = startX; angle <= endX; angle += ((float) camera->fov) / ((float) w)) {
-        float distance = raycast_cast(raycaster, camera->posX, camera->posY, angle, &hit);
-        if (distance == 0) {
-            distance = raycaster->width + raycaster->height;
-        }
+    CameraBasis basis = get_camera_basis(camera);
+    for (int x = 0; x < w; x++) {
+        float      rayDirX;
+        float      rayDirY;
+        RaycastHit hit;
+        column_ray(&basis, x, w, &rayDirX, &rayDirY);
+        cast_ray(raycaster, camera->posX, camera->posY, rayDirX, rayDirY, &hit);
+        float distance = hit.hit ? hit.distance : raycaster->width + raycaster->height;
         SDL_RenderLine(renderer,
                        camera->posX * scale,
                        camera->posY * scale,
-                       (camera->posX + cosf(angle * (M_PI / 180.0f)) * distance) * scale,
-                       (camera->posY + sinf(angle * (M_PI / 180.0f)) * distance) * scale);
+                       (camera->posX + rayDirX * distance) * scale,
+                       (camera->posY + rayDirY * distance) * scale);
     }
 }
 
