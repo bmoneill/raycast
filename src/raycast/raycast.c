@@ -31,6 +31,13 @@ static int compare_sprite_order(const void* a, const void* b) {
 }
 
 /**
+ * @brief Smallest distance reported for a hit.
+ *
+ * Keeps a wall touching the starting point distinct from a miss.
+ */
+#define MIN_HIT_DISTANCE 0.0001f
+
+/**
  * @brief Check whether a map cell value means that the cell is empty.
  *
  * Textured maps may also use -1, which is not a valid texture ID. In untextured maps -1 is
@@ -45,44 +52,123 @@ static bool is_empty(const Raycaster* raycaster, int cell) {
 }
 
 /**
- * @brief Cast a ray from a point at a given angle and return the distance to the first non-black pixel.
+ * @brief Cast a ray along a direction vector using DDA.
  *
- * This function simulates raycasting by moving step-by-step from the starting point in the specified direction
- * until it hits a non-black pixel or goes out of bounds. It returns the distance traveled
- * from the starting point to the hit point.
+ * The distance is measured in multiples of the direction vector: the length of the ray for a unit
+ * vector, or the perpendicular depth for a ray from column_ray().
+ *
+ * The cell containing the starting point is skipped, so a ray that starts inside a wall reports the
+ * next one. A starting point on a cell boundary belongs to the cell that the ray enters, and that
+ * cell is not skipped.
+ *
+ * @param raycaster The Raycaster instance containing the map.
+ * @param x The x coordinate of the starting point.
+ * @param y The y coordinate of the starting point.
+ * @param rayDirX The x component of the direction vector.
+ * @param rayDirY The y component of the direction vector.
+ * @param hit Pointer to store the hit information. textureId receives the value of the map cell.
+ */
+static void cast_ray(
+    const Raycaster* raycaster, float x, float y, float rayDirX, float rayDirY, RaycastHit* hit) {
+    hit->distance  = 0.0f;
+    hit->wallX     = 0.0f;
+    hit->side      = 0;
+    hit->textureId = -1;
+    hit->hit       = 0;
+
+    if (!(x >= 0 && x <= raycaster->width && y >= 0 && y <= raycaster->height)) {
+        return;
+    }
+
+    int  mapX  = (int) x;
+    int  mapY  = (int) y;
+    int  stepX = (rayDirX < 0) ? -1 : 1;
+    int  stepY = (rayDirY < 0) ? -1 : 1;
+
+    bool edgeX = (x == mapX && rayDirX != 0);
+    bool edgeY = (y == mapY && rayDirY != 0);
+    if (edgeX && stepX < 0) {
+        mapX--;
+    }
+    if (edgeY && stepY < 0) {
+        mapY--;
+    }
+
+    float deltaDistX = (rayDirX == 0) ? 1e30f : fabsf(1.0f / rayDirX);
+    float deltaDistY = (rayDirY == 0) ? 1e30f : fabsf(1.0f / rayDirY);
+    float sideDistX  = ((stepX < 0) ? (x - mapX) : (mapX + 1.0f - x)) * deltaDistX;
+    float sideDistY  = ((stepY < 0) ? (y - mapY) : (mapY + 1.0f - y)) * deltaDistY;
+
+    // Perform DDA
+    int   side     = edgeX ? 0 : 1;
+    float distance = 0.0f;
+    bool  skip     = !edgeX && !edgeY;
+    while (mapX >= 0 && mapX < raycaster->width && mapY >= 0 && mapY < raycaster->height) {
+        int cell = raycaster->map[mapY * raycaster->width + mapX];
+        if (!skip && !is_empty(raycaster, cell)) {
+            float wallX    = (side == 0) ? y + distance * rayDirY : x + distance * rayDirX;
+
+            hit->distance  = (distance > MIN_HIT_DISTANCE) ? distance : MIN_HIT_DISTANCE;
+            hit->wallX     = wallX - floorf(wallX);
+            hit->side      = side;
+            hit->textureId = cell;
+            hit->hit       = 1;
+            return;
+        }
+
+        skip = false;
+        if (sideDistX < sideDistY) {
+            sideDistX += deltaDistX;
+            mapX += stepX;
+            side     = 0;
+            distance = (mapX - x + (1 - stepX) / 2) / rayDirX;
+        } else {
+            sideDistY += deltaDistY;
+            mapY += stepY;
+            side     = 1;
+            distance = (mapY - y + (1 - stepY) / 2) / rayDirY;
+        }
+    }
+}
+
+/**
+ * @brief Cast a ray from a point at a given angle and return the distance to the first wall.
+ *
+ * This function performs DDA raycasting until the ray hits a cell that is not empty or leaves the
+ * map. A starting point inside a wall reports that wall.
  *
  * @param raycaster The Raycaster instance containing the map.
  * @param x The x coordinate of the starting point.
  * @param y The y coordinate of the starting point.
  * @param angle The angle of the ray in degrees.
- * @param hitColor Pointer to store the color of the hit pixel (if any).
+ * @param hitColor Pointer to store the map value of the wall. Not changed if no hit is found.
  *
- * @return The distance to the first non-black pixel, or 0 if no hit is found.
+ * @return The length of the ray up to the wall (always positive), or 0 if no hit is found.
  */
 float raycast_cast(Raycaster* raycaster, float x, float y, float angle, int* hitColor) {
-    float currentX = x;
-    float currentY = y;
-    while (currentX >= 0 && currentX < raycaster->width && currentY >= 0
-           && currentY < raycaster->height) {
-        int mapX = (int) currentX;
-        int mapY = (int) currentY;
-        if (!is_empty(raycaster, raycaster->map[mapY * raycaster->width + mapX])) {
-            float dx  = currentX - x;
-            float dy  = currentY - y;
-            *hitColor = raycaster->map[mapY * raycaster->width + mapX];
-            return sqrtf(dx * dx + dy * dy);
+    if (x >= 0 && x < raycaster->width && y >= 0 && y < raycaster->height) {
+        int cell = raycaster->map[(int) y * raycaster->width + (int) x];
+        if (!is_empty(raycaster, cell)) {
+            *hitColor = cell;
+            return MIN_HIT_DISTANCE;
         }
-        currentX += cosf(angle * (M_PI / 180.0f));
-        currentY += sinf(angle * (M_PI / 180.0f));
     }
-    return 0.0f;
+
+    RaycastHit hit;
+    float      radians = angle * (M_PI / 180.0f);
+    cast_ray(raycaster, x, y, cosf(radians), sinf(radians), &hit);
+    if (hit.hit) {
+        *hitColor = hit.textureId;
+    }
+    return hit.distance;
 }
 
 /**
  * @brief Cast a ray with texture information.
  *
  * This function performs DDA raycasting to find wall intersections and returns
- * detailed hit information including texture coordinates.
+ * detailed hit information including texture coordinates. A starting point inside
+ * a wall reports the next wall.
  *
  * @param raycaster The Raycaster instance containing the map.
  * @param x The x coordinate of the starting point.
@@ -91,90 +177,8 @@ float raycast_cast(Raycaster* raycaster, float x, float y, float angle, int* hit
  * @param hit Pointer to store the hit information.
  */
 void raycast_cast_textured(Raycaster* raycaster, float x, float y, float angle, RaycastHit* hit) {
-    float radians    = angle * (M_PI / 180.0f);
-    float rayDirX    = cosf(radians);
-    float rayDirY    = sinf(radians);
-
-    int   mapX       = (int) x;
-    int   mapY       = (int) y;
-
-    float deltaDistX = (rayDirX == 0) ? 1e30f : fabsf(1.0f / rayDirX);
-    float deltaDistY = (rayDirY == 0) ? 1e30f : fabsf(1.0f / rayDirY);
-
-    int   stepX;
-    int   stepY;
-    float sideDistX;
-    float sideDistY;
-
-    if (rayDirX < 0) {
-        stepX     = -1;
-        sideDistX = (x - mapX) * deltaDistX;
-    } else {
-        stepX     = 1;
-        sideDistX = (mapX + 1.0f - x) * deltaDistX;
-    }
-
-    if (rayDirY < 0) {
-        stepY     = -1;
-        sideDistY = (y - mapY) * deltaDistY;
-    } else {
-        stepY     = 1;
-        sideDistY = (mapY + 1.0f - y) * deltaDistY;
-    }
-
-    // Perform DDA
-    int  side     = 0;
-    bool hitWall  = false;
-    int  maxSteps = raycaster->width + raycaster->height;
-    for (int i = 0; i < maxSteps && !hitWall; i++) {
-        if (sideDistX < sideDistY) {
-            sideDistX += deltaDistX;
-            mapX += stepX;
-            side = 0;
-        } else {
-            sideDistY += deltaDistY;
-            mapY += stepY;
-            side = 1;
-        }
-
-        if (mapX < 0 || mapX >= raycaster->width || mapY < 0 || mapY >= raycaster->height) {
-            break;
-        }
-
-        if (!is_empty(raycaster, raycaster->map[mapY * raycaster->width + mapX])) {
-            hitWall = true;
-        }
-    }
-
-    if (!hitWall) {
-        hit->distance  = 0.0f;
-        hit->wallX     = 0.0f;
-        hit->side      = 0;
-        hit->textureId = -1;
-        return;
-    }
-
-    float perpWallDist;
-    if (side == 0) {
-        perpWallDist = (mapX - x + (1 - stepX) / 2) / rayDirX;
-    } else {
-        perpWallDist = (mapY - y + (1 - stepY) / 2) / rayDirY;
-    }
-
-    float wallX;
-    if (side == 0) {
-        wallX = y + perpWallDist * rayDirY;
-    } else {
-        wallX = x + perpWallDist * rayDirX;
-    }
-    wallX -= floorf(wallX);
-
-    int textureId  = raycaster->map[mapY * raycaster->width + mapX];
-
-    hit->distance  = perpWallDist;
-    hit->wallX     = wallX;
-    hit->side      = side;
-    hit->textureId = textureId;
+    float radians = angle * (M_PI / 180.0f);
+    cast_ray(raycaster, x, y, cosf(radians), sinf(radians), hit);
 }
 
 /**

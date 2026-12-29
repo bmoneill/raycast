@@ -67,10 +67,11 @@ typedef struct {
  * @brief Information about a raycast hit
  */
 typedef struct {
-    float distance; //!< Distance to the hit point
+    float distance; //!< Distance to the hit point (always positive), or 0 if no wall was hit
     float wallX; //!< Position where the wall was hit (0.0 to 1.0)
     int   side; //!< Which side of the wall was hit (0 = vertical, 1 = horizontal)
-    int   textureId; //!< ID of the texture to use
+    int   textureId; //!< ID of the texture to use (value of the map cell), or -1 if no wall was hit
+    int   hit; //!< Non-zero if a wall was hit
 } RaycastHit;
 
 /**
