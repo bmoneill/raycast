@@ -679,16 +679,19 @@ void raycast_set_textured(Raycaster* raycaster, int textured) {
  *
  * @param raycaster The Raycaster instance to draw on.
  * @param rect The rectangle to draw, defined by its top-left point and size.
- * @param color The color to fill the rectangle with.
+ * @param color The color (texture ID in textured mode) to fill the rectangle with.
  */
 void raycast_draw(Raycaster* raycaster, const RaycastRect* rect, const int* color) {
+    if (!raycaster || !rect || !color) {
+        return;
+    }
     for (int i = 0; i < rect->h; i++) {
         for (int j = 0; j < rect->w; j++) {
             if (rect->x + j < 0 || rect->x + j >= raycaster->width || rect->y + i < 0
                 || rect->y + i >= raycaster->height) {
                 continue;
             }
-            raycaster->map[((int) rect->y + i) * raycaster->width + ((int) rect->x + j)] = *color;
+            raycaster->map[(int) (rect->y + i) * raycaster->width + (int) (rect->x + j)] = *color;
         }
     }
 }
