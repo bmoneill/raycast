@@ -80,8 +80,8 @@ typedef struct {
         map; //!< 1D array representing the 2D map (ARGB color if untextured, texture ID if textured)
     int              width; //!< Width of the map
     int              height; //!< Height of the map
-    RaycastTexture** textures; //!< Array of textures
-    int              textureCount; //!< Number of textures
+    RaycastTexture** textures; //!< Array of textures owned by this raycaster (NULL = removed)
+    int              textureCount; //!< Length of the textures array, including removed entries
     int              textured; //!< Whether to use textures
     int* floorMap; //!< Per-cell floor texture IDs (RAYCAST_EMPTY = no texture / use background)
     int* ceilMap; //!< Per-cell ceiling texture IDs (RAYCAST_EMPTY = no texture / use background)
@@ -122,12 +122,14 @@ float raycast_cast(Raycaster* raycaster, float x, float y, float angle, int* hit
 void  raycast_cast_textured(Raycaster* raycaster, float x, float y, float angle, RaycastHit* hit);
 RaycastTexture* raycast_texture_create(int width, int height);
 void            raycast_texture_destroy(RaycastTexture* texture);
-void            raycast_add_texture(Raycaster* raycaster, RaycastTexture* texture);
-void raycast_add_floor(Raycaster* raycaster, RaycastTexture* texture, const RaycastRect* rect);
-void raycast_add_ceiling(Raycaster* raycaster, RaycastTexture* texture, const RaycastRect* rect);
+int             raycast_add_texture(Raycaster* raycaster, RaycastTexture* texture);
+int             raycast_remove_texture(Raycaster* raycaster, RaycastTexture* texture);
+int raycast_add_floor(Raycaster* raycaster, RaycastTexture* texture, const RaycastRect* rect);
+int raycast_add_ceiling(Raycaster* raycaster, RaycastTexture* texture, const RaycastRect* rect);
 RaycastSprite* raycast_sprite_create(float x, float y, RaycastTexture* texture, int collides);
 void           raycast_sprite_destroy(RaycastSprite* sprite);
-void           raycast_add_sprite(Raycaster* raycaster, RaycastSprite* sprite);
+int            raycast_add_sprite(Raycaster* raycaster, RaycastSprite* sprite);
+int            raycast_remove_sprite(Raycaster* raycaster, RaycastSprite* sprite);
 void           raycast_sprite_set_direction(RaycastSprite* sprite, float dirX, float dirY);
 void           raycast_sprite_move(RaycastSprite* sprite, float speed);
 void           raycast_sprite_set_texture(RaycastSprite* sprite, RaycastTexture* texture);

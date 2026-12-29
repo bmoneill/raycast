@@ -207,6 +207,9 @@ RaycastTexture* raycast_texture_create(int width, int height) {
 /**
  * @brief Destroy a texture.
  *
+ * A texture that has been added to a raycaster must be removed with
+ * raycast_remove_texture() before it is destroyed.
+ *
  * @param texture The texture to destroy.
  */
 void raycast_texture_destroy(RaycastTexture* texture) {
@@ -221,32 +224,74 @@ void raycast_texture_destroy(RaycastTexture* texture) {
 /**
  * @brief Add a texture to the raycaster.
  *
+ * The raycaster takes ownership of the texture: it will be freed by
+ * raycast_destroy().  Adding a texture that has already been added has no
+ * effect and returns its existing ID.
+ *
  * @param raycaster The raycaster instance.
  * @param texture The texture to add.
+ * @return The ID of the texture, or -1 on failure.  On failure the caller keeps ownership.
  */
-void raycast_add_texture(Raycaster* raycaster, RaycastTexture* texture) {
+int raycast_add_texture(Raycaster* raycaster, RaycastTexture* texture) {
     if (!raycaster || !texture) {
-        return;
+        return -1;
+    }
+    return get_or_add_texture(raycaster, texture);
+}
+
+/**
+ * @brief Remove a texture from the raycaster.
+ *
+ * Ownership of the texture returns to the caller, who can free it with
+ * raycast_texture_destroy().  Floor and ceiling cells that use the texture
+ * become empty, as do wall cells if the raycaster is in textured mode, and
+ * sprites that use the texture are hidden until they are given a new one.
+ *
+ * The IDs of other textures do not change.  The ID of the removed texture
+ * may be reused by the next texture that is added.
+ *
+ * @param raycaster The raycaster instance.
+ * @param texture The texture to remove.
+ * @return 0 on success, 1 if the texture has not been added to the raycaster.
+ */
+int raycast_remove_texture(Raycaster* raycaster, RaycastTexture* texture) {
+    if (!raycaster || !texture) {
+        return 1;
     }
 
-    RaycastTexture** newTextures
-        = (RaycastTexture**) realloc(raycaster->textures,
-                                     (raycaster->textureCount + 1) * sizeof(RaycastTexture*));
-
-    if (!newTextures) {
-        return;
+    int texId = 0;
+    while (texId < raycaster->textureCount && raycaster->textures[texId] != texture) {
+        texId++;
     }
+    if (texId == raycaster->textureCount) {
+        return 1;
+    }
+    raycaster->textures[texId] = NULL;
 
-    raycaster->textures                          = newTextures;
-    raycaster->textures[raycaster->textureCount] = texture;
-    raycaster->textureCount++;
+    for (int i = 0; i < raycaster->width * raycaster->height; i++) {
+        if (raycaster->textured && raycaster->map[i] == texId) {
+            raycaster->map[i] = RAYCAST_EMPTY;
+        }
+        if (raycaster->floorMap[i] == texId) {
+            raycaster->floorMap[i] = RAYCAST_EMPTY;
+        }
+        if (raycaster->ceilMap[i] == texId) {
+            raycaster->ceilMap[i] = RAYCAST_EMPTY;
+        }
+    }
+    for (int i = 0; i < raycaster->spriteCount; i++) {
+        if (raycaster->sprites[i]->texture == texture) {
+            raycaster->sprites[i]->texture = NULL;
+        }
+    }
+    return 0;
 }
 
 /**
  * @brief Fill a rectangular region of the floor map with a texture.
  *
  * Registers the texture with the raycaster if it has not been added yet
- * (equivalent to calling raycast_add_texture once), then stamps every cell
+ * (equivalent to calling raycast_add_texture()), then stamps every cell
  * inside @p rect with that texture's ID.  Cells outside the map bounds are
  * silently ignored.
  *
@@ -257,14 +302,15 @@ void raycast_add_texture(Raycaster* raycaster, RaycastTexture* texture) {
  * @param raycaster The raycaster instance.
  * @param texture   Texture to use for the floor in this region.
  * @param rect      Map-space rectangle to fill (x/y/w/h in tile units).
+ * @return 0 on success, 1 on failure.
  */
-void raycast_add_floor(Raycaster* raycaster, RaycastTexture* texture, const RaycastRect* rect) {
+int raycast_add_floor(Raycaster* raycaster, RaycastTexture* texture, const RaycastRect* rect) {
     if (!raycaster || !texture || !rect) {
-        return;
+        return 1;
     }
     int texId = get_or_add_texture(raycaster, texture);
     if (texId < 0) {
-        return;
+        return 1;
     }
     for (int row = (int) rect->y; row < (int) (rect->y + rect->h); row++) {
         for (int col = (int) rect->x; col < (int) (rect->x + rect->w); col++) {
@@ -274,6 +320,7 @@ void raycast_add_floor(Raycaster* raycaster, RaycastTexture* texture, const Rayc
             raycaster->floorMap[row * raycaster->width + col] = texId;
         }
     }
+    return 0;
 }
 
 /**
@@ -284,14 +331,15 @@ void raycast_add_floor(Raycaster* raycaster, RaycastTexture* texture, const Rayc
  * @param raycaster The raycaster instance.
  * @param texture   Texture to use for the ceiling in this region.
  * @param rect      Map-space rectangle to fill (x/y/w/h in tile units).
+ * @return 0 on success, 1 on failure.
  */
-void raycast_add_ceiling(Raycaster* raycaster, RaycastTexture* texture, const RaycastRect* rect) {
+int raycast_add_ceiling(Raycaster* raycaster, RaycastTexture* texture, const RaycastRect* rect) {
     if (!raycaster || !texture || !rect) {
-        return;
+        return 1;
     }
     int texId = get_or_add_texture(raycaster, texture);
     if (texId < 0) {
-        return;
+        return 1;
     }
     for (int row = (int) rect->y; row < (int) (rect->y + rect->h); row++) {
         for (int col = (int) rect->x; col < (int) (rect->x + rect->w); col++) {
@@ -301,6 +349,7 @@ void raycast_add_ceiling(Raycaster* raycaster, RaycastTexture* texture, const Ra
             raycaster->ceilMap[row * raycaster->width + col] = texId;
         }
     }
+    return 0;
 }
 
 /**
@@ -334,7 +383,9 @@ RaycastSprite* raycast_sprite_create(float x, float y, RaycastTexture* texture, 
  *
  * Only the sprite struct itself is freed.  The texture pointer is not
  * touched — manage texture lifetime separately (e.g. via
- * raycast_add_texture() / raycast_texture_destroy()).
+ * raycast_add_texture() / raycast_texture_destroy()).  A sprite that has been
+ * added to a raycaster must be removed with raycast_remove_sprite() before it
+ * is destroyed.
  *
  * @param sprite The sprite to free.
  */
@@ -344,23 +395,57 @@ void raycast_sprite_destroy(RaycastSprite* sprite) { free(sprite); }
  * @brief Add a sprite to the raycaster.
  *
  * The raycaster takes ownership of the sprite: it will be freed by
- * raycast_destroy().  The sprite's texture is not affected.
+ * raycast_destroy().  The sprite's texture is not affected.  Adding a sprite
+ * that has already been added has no effect.
  *
  * @param raycaster The raycaster instance.
  * @param sprite    The sprite to add.
+ * @return 0 on success, 1 on failure.  On failure the caller keeps ownership.
  */
-void raycast_add_sprite(Raycaster* raycaster, RaycastSprite* sprite) {
+int raycast_add_sprite(Raycaster* raycaster, RaycastSprite* sprite) {
     if (!raycaster || !sprite) {
-        return;
+        return 1;
+    }
+    for (int i = 0; i < raycaster->spriteCount; i++) {
+        if (raycaster->sprites[i] == sprite) {
+            return 0;
+        }
     }
     RaycastSprite** newSprites
         = (RaycastSprite**) realloc(raycaster->sprites,
                                     (raycaster->spriteCount + 1) * sizeof(RaycastSprite*));
     if (!newSprites) {
-        return;
+        return 1;
     }
     raycaster->sprites                           = newSprites;
     raycaster->sprites[raycaster->spriteCount++] = sprite;
+    return 0;
+}
+
+/**
+ * @brief Remove a sprite from the raycaster.
+ *
+ * Ownership of the sprite returns to the caller, who can free it with
+ * raycast_sprite_destroy().  The sprite's texture is not affected.
+ *
+ * @param raycaster The raycaster instance.
+ * @param sprite    The sprite to remove.
+ * @return 0 on success, 1 if the sprite has not been added to the raycaster.
+ */
+int raycast_remove_sprite(Raycaster* raycaster, RaycastSprite* sprite) {
+    if (!raycaster || !sprite) {
+        return 1;
+    }
+    for (int i = 0; i < raycaster->spriteCount; i++) {
+        if (raycaster->sprites[i] == sprite) {
+            raycaster->spriteCount--;
+            for (int j = i; j < raycaster->spriteCount; j++) {
+                raycaster->sprites[j] = raycaster->sprites[j + 1];
+            }
+            return 0;
+        }
+    }
+    return 1;
 }
 
 /**
@@ -1106,12 +1191,27 @@ const char* raycast_version(void) { return RAYCAST_VERSION; }
  * @return Index of the texture in raycaster->textures, or -1 on allocation failure.
  */
 static int get_or_add_texture(Raycaster* raycaster, RaycastTexture* texture) {
+    int texId = raycaster->textureCount;
     for (int i = 0; i < raycaster->textureCount; i++) {
         if (raycaster->textures[i] == texture) {
             return i;
         }
+        if (!raycaster->textures[i] && texId == raycaster->textureCount) {
+            texId = i; /* first slot left by a removed texture */
+        }
     }
-    int prevCount = raycaster->textureCount;
-    raycast_add_texture(raycaster, texture);
-    return (raycaster->textureCount > prevCount) ? prevCount : -1;
+
+    if (texId == raycaster->textureCount) {
+        RaycastTexture** newTextures
+            = (RaycastTexture**) realloc(raycaster->textures,
+                                         (raycaster->textureCount + 1) * sizeof(RaycastTexture*));
+        if (!newTextures) {
+            return -1;
+        }
+        raycaster->textures = newTextures;
+        raycaster->textureCount++;
+    }
+
+    raycaster->textures[texId] = texture;
+    return texId;
 }
