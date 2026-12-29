@@ -1,15 +1,16 @@
-project("libraycast" C)
-
 set(LIBRARY_NAME "raycast")
-set(LIBRARY_VERSION_MAJOR 0)
-set(LIBRARY_VERSION_STRING 0.0)
+set(LIBRARY_VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/raycast/raycast_version.h")
 
 include(GNUInstallDirs)
 
 set(LIBRARY_BASE_PATH ".")
 
+# Version
+configure_file("${LIBRARY_BASE_PATH}/raycast/raycast_version.h.in" "${LIBRARY_VERSION_HEADER}" @ONLY)
+
 INCLUDE_DIRECTORIES (
  "${LIBRARY_BASE_PATH}"
+ "${CMAKE_CURRENT_BINARY_DIR}/raycast"
 )
 
 set(LIBRARY_PUBLIC_SRC
@@ -18,6 +19,7 @@ set(LIBRARY_PUBLIC_SRC
 
 set(LIBRARY_PUBLIC_HEADERS
  "${LIBRARY_BASE_PATH}/raycast/raycast.h"
+ "${LIBRARY_VERSION_HEADER}"
 )
 
 add_library (
@@ -32,15 +34,15 @@ target_link_libraries(${LIBRARY_NAME} SDL3::SDL3 m)
 target_link_libraries(${LIBRARY_NAME}_static SDL3::SDL3 m)
 
 set_target_properties(
- ${BINARY_NAME} PROPERTIES
- VERSION		${LIBRARY_VERSION_STRING}
- SOVERSION	${LIBRARY_VERSION_MAJOR}
- PUBLIC_HEADER  ${LIBRARY_PUBLIC_HEADERS}
+ ${LIBRARY_NAME} PROPERTIES
+ VERSION   ${PROJECT_VERSION}
+ SOVERSION ${PROJECT_VERSION_MAJOR}
+ PUBLIC_HEADER "${LIBRARY_PUBLIC_HEADERS}"
 )
 
 set_target_properties(
  ${LIBRARY_NAME}_static PROPERTIES
- PUBLIC_HEADER  ${LIBRARY_PUBLIC_HEADERS}
+ PUBLIC_HEADER "${LIBRARY_PUBLIC_HEADERS}"
 )
 
 # Library installation directives

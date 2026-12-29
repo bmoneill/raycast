@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16...3.31)
-project("libraycast" C)
+project("libraycast" VERSION 0.1.0 LANGUAGES C)
 include(CTest)
 
 # Whether raycast is built on its own or added by another project
@@ -15,17 +15,6 @@ option(RAYCAST_WERROR "Treat compiler warnings as errors" OFF)
 if(RAYCAST_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
-
-execute_process(
-    COMMAND git rev-parse --short HEAD
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    OUTPUT_VARIABLE GIT_COMMIT_HASH
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-
-# Version
-add_compile_definitions(RAYCAST_VERSION="${GIT_COMMIT_HASH}")
-
 
 # SDL3
 include(FetchContent)
