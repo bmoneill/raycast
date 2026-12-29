@@ -2,7 +2,19 @@ cmake_minimum_required(VERSION 3.16...3.31)
 project("libraycast" C)
 include(CTest)
 
+# Whether raycast is built on its own or added by another project
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+  set(RAYCAST_TOP_LEVEL ON)
+else()
+  set(RAYCAST_TOP_LEVEL OFF)
+endif()
+
 option(TEST "Build tests" OFF)
+option(RAYCAST_WERROR "Treat compiler warnings as errors" OFF)
+
+if(RAYCAST_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
+endif()
 
 execute_process(
     COMMAND git rev-parse --short HEAD
@@ -43,8 +55,12 @@ endif()
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c99 -pedantic -D_DEFAULT_SOURCE -D_BSD_SOURCE -D_XOPEN_SOURCE=700 -D_FILE_OFFSET_BITS=64")
 
 # Warnings
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra -Wpedantic -Werror")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra -Wpedantic")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable -Wno-missing-field-initializers")
+
+if(RAYCAST_WERROR)
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Werror")
+endif()
 
 function(Enable_Tests)
   set(TEST ON CACHE INTERNAL "")
