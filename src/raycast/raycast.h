@@ -114,40 +114,61 @@ typedef struct {
     int   fov; //!< Field of view in degrees
 } RaycastCamera;
 
-float           raycast_cast(Raycaster*, float, float, float, int*);
-void            raycast_cast_textured(Raycaster*, float, float, float, RaycastHit*);
-RaycastTexture* raycast_texture_create(int, int);
-void            raycast_texture_destroy(RaycastTexture*);
-void            raycast_add_texture(Raycaster*, RaycastTexture*);
-void            raycast_add_floor(Raycaster*, RaycastTexture*, const RaycastRect*);
-void            raycast_add_ceiling(Raycaster*, RaycastTexture*, const RaycastRect*);
-RaycastSprite*  raycast_sprite_create(float, float, RaycastTexture*, int);
-void            raycast_sprite_destroy(RaycastSprite*);
-void            raycast_add_sprite(Raycaster*, RaycastSprite*);
-void            raycast_sprite_set_direction(RaycastSprite*, float, float);
-void            raycast_sprite_move(RaycastSprite*, float);
-void            raycast_sprite_set_texture(RaycastSprite*, RaycastTexture*);
-bool            raycast_collides(Raycaster*, float, float);
-bool            raycast_collides_sprites(Raycaster*, float, float);
-void            raycast_destroy(Raycaster*);
-void            raycast_draw(Raycaster*, const RaycastRect*, const int*);
-void            raycast_erase(Raycaster*, const RaycastRect*);
-Raycaster*      raycast_init(int, int);
-int             raycast_init_ptr(Raycaster*, int, int);
-void            raycast_move_camera(RaycastCamera*, RaycastDirection, float);
-void raycast_move_camera_with_collision(Raycaster*, RaycastCamera*, RaycastDirection, float);
-void raycast_render(Raycaster*, const RaycastCamera*, SDL_Renderer*, int, int, const int*);
-void raycast_render_textured(Raycaster*, const RaycastCamera*, SDL_Renderer*, int, int, const int*);
-void raycast_render_2d(Raycaster*,
-                       const RaycastCamera*,
-                       SDL_Renderer*,
-                       int,
-                       float,
-                       const int*,
-                       const int*,
-                       const int*);
-void raycast_rotate_camera(RaycastCamera*, float);
-void raycast_set_draw_color(SDL_Renderer*, const int*);
-const char* raycast_version(void);
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+float raycast_cast(Raycaster* raycaster, float x, float y, float angle, int* hitColor);
+void  raycast_cast_textured(Raycaster* raycaster, float x, float y, float angle, RaycastHit* hit);
+RaycastTexture* raycast_texture_create(int width, int height);
+void            raycast_texture_destroy(RaycastTexture* texture);
+void            raycast_add_texture(Raycaster* raycaster, RaycastTexture* texture);
+void raycast_add_floor(Raycaster* raycaster, RaycastTexture* texture, const RaycastRect* rect);
+void raycast_add_ceiling(Raycaster* raycaster, RaycastTexture* texture, const RaycastRect* rect);
+RaycastSprite* raycast_sprite_create(float x, float y, RaycastTexture* texture, int collides);
+void           raycast_sprite_destroy(RaycastSprite* sprite);
+void           raycast_add_sprite(Raycaster* raycaster, RaycastSprite* sprite);
+void           raycast_sprite_set_direction(RaycastSprite* sprite, float dirX, float dirY);
+void           raycast_sprite_move(RaycastSprite* sprite, float speed);
+void           raycast_sprite_set_texture(RaycastSprite* sprite, RaycastTexture* texture);
+bool           raycast_collides(Raycaster* raycaster, float x, float y);
+bool           raycast_collides_sprites(Raycaster* raycaster, float x, float y);
+void           raycast_destroy(Raycaster* raycaster);
+void           raycast_draw(Raycaster* raycaster, const RaycastRect* rect, const int* color);
+void           raycast_erase(Raycaster* raycaster, const RaycastRect* rect);
+Raycaster*     raycast_init(int w, int h);
+int            raycast_init_ptr(Raycaster* raycaster, int w, int h);
+void           raycast_move_camera(RaycastCamera* camera, RaycastDirection direction, float speed);
+void           raycast_move_camera_with_collision(Raycaster*       raycaster,
+                                                  RaycastCamera*   camera,
+                                                  RaycastDirection direction,
+                                                  float            speed);
+void           raycast_render(Raycaster*           raycaster,
+                              const RaycastCamera* camera,
+                              SDL_Renderer*        renderer,
+                              int                  w,
+                              int                  h,
+                              const int*           background);
+void           raycast_render_textured(Raycaster*           raycaster,
+                                       const RaycastCamera* camera,
+                                       SDL_Renderer*        renderer,
+                                       int                  w,
+                                       int                  h,
+                                       const int*           background);
+void           raycast_render_2d(Raycaster*           raycaster,
+                                 const RaycastCamera* camera,
+                                 SDL_Renderer*        renderer,
+                                 int                  w,
+                                 float                scale,
+                                 const int*           background,
+                                 const int*           wallColor,
+                                 const int*           rayColor);
+void           raycast_rotate_camera(RaycastCamera* camera, float angle);
+void           raycast_set_draw_color(SDL_Renderer* renderer, const int* color);
+const char*    raycast_version(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
