@@ -434,7 +434,8 @@ bool raycast_collides_sprites(Raycaster* raycaster, float x, float y) {
  * @brief Check if a point collides with an occupied pixel in the Raycaster map.
  *
  * This function checks if the given point is within the bounds of the Raycaster map and
- * if the corresponding pixel is not empty (i.e., it is occupied).
+ * if the corresponding pixel is not empty (i.e., it is occupied). Points outside the map
+ * always collide.
  *
  * @param raycaster The Raycaster instance containing the map.
  * @param x The x coordinate to check for collision.
@@ -442,7 +443,10 @@ bool raycast_collides_sprites(Raycaster* raycaster, float x, float y) {
  * @return true if the point collides with an occupied pixel, false otherwise.
  */
 bool raycast_collides(Raycaster* raycaster, float x, float y) {
-    if (x < 0 || x >= raycaster->width || y < 0 || y >= raycaster->height) {
+    if (!raycaster) {
+        return false;
+    }
+    if (!(x >= 0 && x < raycaster->width && y >= 0 && y < raycaster->height)) {
         return true;
     }
     int mapX = (int) x;
@@ -608,10 +612,18 @@ int raycast_init_ptr(Raycaster* raycaster, int w, int h) {
 /**
  * @brief Move the camera in the specified direction.
  *
+ * No collision checking is performed here. Use raycast_move_camera_with_collision() to stop at
+ * walls and sprites.
+ *
  * @param camera The camera to move.
- * @param direction The direction to move the camera
+ * @param direction The direction to move the camera.
+ * @param speed The distance to move, as a multiple of the length of the camera's direction vector.
+ *              Negative values move the opposite way.
  */
 void raycast_move_camera(RaycastCamera* camera, RaycastDirection direction, float speed) {
+    if (!camera) {
+        return;
+    }
     if (direction == RAYCAST_FORWARD) {
         camera->posX += camera->dirX * speed;
         camera->posY += camera->dirY * speed;
@@ -1064,6 +1076,9 @@ void raycast_render_2d(Raycaster*           raycaster,
  * @param angle The angle in radians to rotate the camera. Positive values rotate clockwise.
  */
 void raycast_rotate_camera(RaycastCamera* camera, float angle) {
+    if (!camera) {
+        return;
+    }
     float cosAngle  = cosf(angle);
     float sinAngle  = sinf(angle);
     float oldDirX   = camera->dirX;
