@@ -402,6 +402,31 @@ void raycast_sprite_set_texture(RaycastSprite* sprite, RaycastTexture* texture) 
 }
 
 /**
+ * @brief Return the distance from a point to the nearest collidable sprite.
+ *
+ * @param raycaster The raycaster instance.
+ * @param x         World-space X of the point.
+ * @param y         World-space Y of the point.
+ * @return Distance to the nearest sprite position, or INFINITY if no sprite collides.
+ */
+static float sprite_distance(const Raycaster* raycaster, float x, float y) {
+    float nearest = INFINITY;
+    for (int i = 0; i < raycaster->spriteCount; i++) {
+        const RaycastSprite* s = raycaster->sprites[i];
+        if (!s || !s->collides) {
+            continue;
+        }
+        float dx       = x - s->x;
+        float dy       = y - s->y;
+        float distance = sqrtf(dx * dx + dy * dy);
+        if (distance < nearest) {
+            nearest = distance;
+        }
+    }
+    return nearest;
+}
+
+/**
  * @brief Check whether a world position is blocked by a collidable sprite.
  *
  * Returns true if the given point is within RAYCAST_SPRITE_COLLISION_RADIUS
@@ -416,18 +441,7 @@ bool raycast_collides_sprites(Raycaster* raycaster, float x, float y) {
     if (!raycaster) {
         return false;
     }
-    for (int i = 0; i < raycaster->spriteCount; i++) {
-        RaycastSprite* s = raycaster->sprites[i];
-        if (!s || !s->collides) {
-            continue;
-        }
-        float dx = x - s->x;
-        float dy = y - s->y;
-        if (sqrtf(dx * dx + dy * dy) < RAYCAST_SPRITE_COLLISION_RADIUS) {
-            return true;
-        }
-    }
-    return false;
+    return sprite_distance(raycaster, x, y) < RAYCAST_SPRITE_COLLISION_RADIUS;
 }
 
 /**
@@ -639,20 +653,117 @@ void raycast_move_camera(RaycastCamera* camera, RaycastDirection direction, floa
     }
 }
 
+/**
+ * @brief Longest step in world units when moving the camera with collision.
+ */
+#define CAMERA_MAX_STEP (RAYCAST_WALL_COLLISION_RADIUS / 2.0f)
+
+/**
+ * @brief Return the distance from a point to the nearest wall.
+ *
+ * Only the cell containing the point and its eight neighbors are checked, which
+ * covers every wall less than one unit away. Cells outside the map count as walls.
+ *
+ * @param raycaster The Raycaster instance containing the map.
+ * @param x The x coordinate of the point.
+ * @param y The y coordinate of the point.
+ * @return The distance to the nearest wall, 0 inside a wall, or INFINITY if no wall is near.
+ */
+static float wall_distance(Raycaster* raycaster, float x, float y) {
+    float nearest = INFINITY;
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            float cellX = floorf(x) + i;
+            float cellY = floorf(y) + j;
+            if (!raycast_collides(raycaster, cellX, cellY)) {
+                continue;
+            }
+            float dx       = fmaxf(fmaxf(cellX - x, x - (cellX + 1)), 0.0f);
+            float dy       = fmaxf(fmaxf(cellY - y, y - (cellY + 1)), 0.0f);
+            float distance = sqrtf(dx * dx + dy * dy);
+            if (distance < nearest) {
+                nearest = distance;
+            }
+        }
+    }
+    return nearest;
+}
+
+/**
+ * @brief Move the camera by a small offset unless a wall or sprite is in the way.
+ *
+ * An offset is rejected if it ends within the collision radius of a wall or sprite and
+ * closer to it than before, so a camera that is already within the radius can move away.
+ *
+ * @param raycaster The Raycaster instance containing the map and sprites.
+ * @param camera The camera to move.
+ * @param dx The x offset.
+ * @param dy The y offset.
+ * @return true if the camera was moved, false if the offset was rejected.
+ */
+static bool step_camera(Raycaster* raycaster, RaycastCamera* camera, float dx, float dy) {
+    float x    = camera->posX + dx;
+    float y    = camera->posY + dy;
+    float wall = wall_distance(raycaster, x, y);
+    if (wall < RAYCAST_WALL_COLLISION_RADIUS
+        && wall < wall_distance(raycaster, camera->posX, camera->posY)) {
+        return false;
+    }
+    if (raycast_collides_sprites(raycaster, x, y)
+        && sprite_distance(raycaster, x, y)
+               < sprite_distance(raycaster, camera->posX, camera->posY)) {
+        return false;
+    }
+    camera->posX = x;
+    camera->posY = y;
+    return true;
+}
+
+/**
+ * @brief Move the camera in the specified direction, stopping at walls and collidable sprites.
+ *
+ * The camera is kept RAYCAST_WALL_COLLISION_RADIUS away from walls and the edge of the map, and
+ * RAYCAST_SPRITE_COLLISION_RADIUS away from sprites whose collides field is non-zero. The move is
+ * made in short steps, so nothing on the way is skipped. When a step is blocked, the camera slides
+ * along the x or y axis if it can.
+ *
+ * A camera that starts within either radius can move away, and one that starts inside a wall can
+ * move out of it. A move longer than the map's width plus height is shortened to that length, and
+ * a move that is not finite is ignored.
+ *
+ * @param raycaster The Raycaster instance containing the map and sprites.
+ * @param camera The camera to move.
+ * @param direction The direction to move the camera.
+ * @param speed The distance to move, as a multiple of the length of the camera's direction vector.
+ *              Negative values move the opposite way.
+ */
 void raycast_move_camera_with_collision(Raycaster*       raycaster,
                                         RaycastCamera*   camera,
                                         RaycastDirection direction,
                                         float            speed) {
-    raycast_move_camera(camera, direction, speed);
-    if (raycast_collides(raycaster, camera->posX, camera->posY)) {
-        if (direction == RAYCAST_FORWARD) {
-            raycast_move_camera(camera, RAYCAST_BACKWARD, speed);
-        } else if (direction == RAYCAST_BACKWARD) {
-            raycast_move_camera(camera, RAYCAST_FORWARD, speed);
-        } else if (direction == RAYCAST_LEFT) {
-            raycast_move_camera(camera, RAYCAST_RIGHT, speed);
-        } else if (direction == RAYCAST_RIGHT) {
-            raycast_move_camera(camera, RAYCAST_LEFT, speed);
+    if (!raycaster || !camera) {
+        return;
+    }
+
+    // Move a copy of the camera from the origin to get the offset
+    RaycastCamera offset = *camera;
+    offset.posX          = 0.0f;
+    offset.posY          = 0.0f;
+    raycast_move_camera(&offset, direction, speed);
+
+    float distance = hypotf(offset.posX, offset.posY);
+    if (!isfinite(distance) || distance == 0.0f) {
+        return;
+    }
+
+    float   length = fminf(distance, (float) raycaster->width + (float) raycaster->height);
+    int64_t steps  = (int64_t) ceilf(length / CAMERA_MAX_STEP);
+    float   dx     = offset.posX / distance * length / steps;
+    float   dy     = offset.posY / distance * length / steps;
+    for (int64_t i = 0; i < steps; i++) {
+        if (!step_camera(raycaster, camera, dx, dy) && !step_camera(raycaster, camera, dx, 0.0f)
+            && !step_camera(raycaster, camera, 0.0f, dy)) {
+            break;
         }
     }
 }
