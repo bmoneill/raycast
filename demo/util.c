@@ -1,7 +1,16 @@
 #include "util.h"
 
-void handle_keypresses(int* keys, RaycastCamera* camera, Raycaster* raycaster, int* draw) {
-    float speed = 0.5f;
+/**
+ * @brief Move and rotate the camera according to the keys that are held down
+ *
+ * @param keys Key states indexed by scancode, non-zero if held down
+ * @param camera The camera to update
+ * @param raycaster The raycaster used for collision checks
+ * @param speed Distance to move per call, in map cells
+ * @param draw Set to 1 if the camera was updated
+ */
+void handle_keypresses(
+    int* keys, RaycastCamera* camera, Raycaster* raycaster, float speed, int* draw) {
     if (keys[SDL_SCANCODE_W]) {
         raycast_move_camera_with_collision(raycaster, camera, RAYCAST_FORWARD, speed);
         *draw = 1;

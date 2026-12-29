@@ -5,8 +5,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#define MAP_WIDTH  10
+#define MAP_HEIGHT 7
+
 static void demo(int, int, int, int);
-static int* expand_map(int*, int, int, int, int);
 
 int         demoMap[] = {
     GREEN, GREEN, PURPLE, PURPLE, PURPLE, PURPLE, PURPLE, PURPLE, PURPLE, PURPLE, BLUE,  -1,
@@ -59,12 +61,20 @@ static void demo(int w, int h, int fg, int bg) {
     SDL_Renderer* renderer = SDL_CreateRenderer(window, NULL);
     int           keys[SDL_SCANCODE_COUNT] = { 0 };
 
-    Raycaster*    raycaster                = raycast_init(w, h);
-    RaycastCamera camera = { w / 10 + 10, h / 6 + 10, 0.0f, 90.0f, 0.0f, 0.0f, 90 };
-    raycaster->map       = expand_map(demoMap, 10, 6, w, h);
+    Raycaster*    raycaster                = raycast_init(MAP_WIDTH, MAP_HEIGHT);
+    RaycastCamera camera                   = { .posX   = 8.5f,
+                                               .posY   = 3.5f,
+                                               .dirX   = -1.0f,
+                                               .dirY   = 0.0f,
+                                               .planeX = 0.0f,
+                                               .planeY = -1.0f,
+                                               .fov    = 90 };
+    for (int i = 0; i < MAP_WIDTH * MAP_HEIGHT; i++) {
+        raycaster->map[i] = demoMap[i];
+    }
 
-    int running          = 1;
-    int draw             = 1;
+    int running = 1;
+    int draw    = 1;
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
@@ -76,7 +86,7 @@ static void demo(int w, int h, int fg, int bg) {
                 keys[event.key.scancode] = 0;
             }
         }
-        handle_keypresses(keys, &camera, raycaster, &draw);
+        handle_keypresses(keys, &camera, raycaster, 0.05f, &draw);
 
         if (draw) {
             SDL_GetWindowSize(window, &w, &h);
@@ -84,7 +94,7 @@ static void demo(int w, int h, int fg, int bg) {
             SDL_RenderClear(renderer);
 
             raycast_render(raycaster, &camera, renderer, w, h, &bg);
-            raycast_render_2d(raycaster, &camera, renderer, w, 0.2, &bg, NULL, &fg);
+            raycast_render_2d(raycaster, &camera, renderer, w, 16.0f, &bg, NULL, &fg);
             SDL_RenderPresent(renderer);
             draw = 0;
         }
@@ -96,19 +106,4 @@ static void demo(int w, int h, int fg, int bg) {
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
-}
-
-static int* expand_map(int* map, int w, int h, int nw, int nh) {
-    int* newMap = (int*) malloc((nw * nh) * sizeof(int));
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-            int color = map[y * w + x];
-            for (int j = 0; j < nh / h; j++) {
-                for (int i = 0; i < nw / w; i++) {
-                    newMap[(y * (nh / h) + j) * nw + (x * (nw / w) + i)] = color;
-                }
-            }
-        }
-    }
-    return newMap;
 }

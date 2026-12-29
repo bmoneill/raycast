@@ -114,7 +114,7 @@ int main(int argc, char* argv[]) {
                 keys[event.key.scancode] = 0;
             }
         }
-        handle_keypresses(keys, &camera, raycaster, &draw);
+        handle_keypresses(keys, &camera, raycaster, 0.1f, &draw);
 
         if (draw) {
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);

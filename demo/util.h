@@ -10,6 +10,6 @@
 #define GREEN  0xFF00FF00
 #define BLUE   0xFF0000FF
 
-void handle_keypresses(int*, RaycastCamera*, Raycaster*, int*);
+void handle_keypresses(int*, RaycastCamera*, Raycaster*, float, int*);
 
 #endif
