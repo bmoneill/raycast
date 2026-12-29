@@ -1058,13 +1058,20 @@ void raycast_render_2d(Raycaster*           raycaster,
 /**
  * @brief Rotate the camera by a given angle.
  *
+ * The direction vector and the camera plane are rotated together.
+ *
  * @param camera The camera to rotate.
  * @param angle The angle in radians to rotate the camera. Positive values rotate clockwise.
  */
 void raycast_rotate_camera(RaycastCamera* camera, float angle) {
-    float oldDirX = camera->dirX;
-    camera->dirX  = camera->dirX * cosf(angle) - camera->dirY * sinf(angle);
-    camera->dirY  = oldDirX * sinf(angle) + camera->dirY * cosf(angle);
+    float cosAngle  = cosf(angle);
+    float sinAngle  = sinf(angle);
+    float oldDirX   = camera->dirX;
+    float oldPlaneX = camera->planeX;
+    camera->dirX    = camera->dirX * cosAngle - camera->dirY * sinAngle;
+    camera->dirY    = oldDirX * sinAngle + camera->dirY * cosAngle;
+    camera->planeX  = camera->planeX * cosAngle - camera->planeY * sinAngle;
+    camera->planeY  = oldPlaneX * sinAngle + camera->planeY * cosAngle;
 }
 
 /**
