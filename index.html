@@ -93,23 +93,27 @@ $(document).ready(function(){initNavTree('index.html',''); initResizable(); });
   <div class="headertitle"><div class="title">libraycast </div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="md_README"></a> </p><div align="center"> <h1><b>raycast</b> A Raycasting engine using SDL3.</h1>
+<div class="textblock"><p><a class="anchor" id="md_README"></a> </p><div align="center"> <h1><b>raycast</b></h1>
+</div><div align="center"> <h4>A Raycasting engine using SDL3.</h4>
 </div><div align="center"> <a href="https://github.com/bmoneill/raycast/actions/workflows/ci-linux.yml"><img src="https://github.com/bmoneill/raycast/actions/workflows/ci-linux.yml/badge.svg?branch=main" alt="Linux CI status" style="pointer-events: none;" class="inline"/></a> <a href="https://github.com/bmoneill/raycast/actions/workflows/ci-macos.yml"><img src="https://github.com/bmoneill/raycast/actions/workflows/ci-macos.yml/badge.svg?branch=main" alt="macOS CI status" style="pointer-events: none;" class="inline"/></a> <a href="https://github.com/bmoneill/raycast/actions/workflows/ci-windows.yml"><img src="https://github.com/bmoneill/raycast/actions/workflows/ci-windows.yml/badge.svg?branch=main" alt="Windows CI status" style="pointer-events: none;" class="inline"/></a> <a href="https://bmoneill.github.io/raycast"><img src="https://github.com/bmoneill/raycast/actions/workflows/doxygen.yml/badge.svg?branch=main" alt="Doxygen Status" style="pointer-events: none;" class="inline"/></a> <a href="https://github.com/bmoneill/raycast/actions/workflows/clang-format.yml"><img src="https://github.com/bmoneill/raycast/actions/workflows/clang-format.yml/badge.svg?branch=main" alt="Clang-format status" style="pointer-events: none;" class="inline"/></a> </div><h2><a class="anchor" id="autotoc_md0"></a>
 Table of Contents</h2>
 <ul>
-<li>Overview</li>
-<li>Building</li>
-<li>Requirements</li>
-<li>Testing</li>
-<li>Showcase</li>
-<li>Library Documentation</li>
-<li>Further Reading</li>
-<li>Bugs</li>
-<li>License</li>
+<li><a class="el" href="index.html#overview">Overview</a></li>
+<li><a class="el" href="index.html#building">Building</a></li>
+<li><a class="el" href="index.html#demos">Demos</a></li>
+<li><a class="el" href="index.html#example">Example</a></li>
+<li><a class="el" href="index.html#testing">Testing</a></li>
+<li><a class="el" href="index.html#showcase">Showcase</a></li>
+<li><a class="el" href="index.html#documentation">Documentation</a></li>
+<li><a class="el" href="index.html#further-reading">Further Reading</a></li>
+<li><a class="el" href="index.html#bugs">Bugs</a></li>
+<li><a class="el" href="index.html#license">License</a></li>
 </ul>
+<p><a class="anchor" id="overview"></a> </p>
 <h2><a class="anchor" id="autotoc_md1"></a>
 Overview</h2>
-<p>This is a Raycasting engine using SDL3, with support for 3-D textured and untextured rendering, as well as 2-D top-down "minimap" rendering.</p>
+<p>This is a Raycasting engine using SDL3, with support for 3-D textured and untextured rendering, as well as 2-D top-down "minimap" rendering. Textured rendering includes floors, ceilings, and sprites.</p>
+<p><a class="anchor" id="building"></a> </p>
 <h2><a class="anchor" id="autotoc_md2"></a>
 Building</h2>
 <h3><a class="anchor" id="autotoc_md3"></a>
@@ -119,6 +123,7 @@ Requirements</h3>
 <li>A C99-compatible C compiler (e.g. GCC, Clang)</li>
 <li><a href="https://wiki.libsdl.org/SDL3/FrontPage">SDL3</a></li>
 </ul>
+<p>If SDL3 is not installed, CMake downloads it from GitHub and builds it along with the library.</p>
 <h3><a class="anchor" id="autotoc_md4"></a>
 Linux / macOS / Windows (WSL or MinGW)</h3>
 <div class="fragment"><div class="line"># build library and demo</div>
@@ -127,31 +132,137 @@ Linux / macOS / Windows (WSL or MinGW)</h3>
 <div class="line"> </div>
 <div class="line"># install</div>
 <div class="line">cmake --install build</div>
-</div><!-- fragment --><p>Demos will be located in the <code>build/demo</code> directory.</p>
+</div><!-- fragment --><p><a class="anchor" id="demos"></a> </p>
 <h2><a class="anchor" id="autotoc_md5"></a>
-Testing</h2>
+Demos</h2>
+<p>Demos will be located in the <code>build/demo</code> directory. <code>textured</code> renders textured walls, floors, and ceilings. <code>untextured</code> renders walls in plain colors. Both draw a minimap in the top left corner.</p>
 <h3><a class="anchor" id="autotoc_md6"></a>
+Controls</h3>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Key   </th><th class="markdownTableHeadNone">Action    </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>W</code>/<code>S</code>   </td><td class="markdownTableBodyNone">Move forward/backward    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><code>A</code>/<code>D</code>   </td><td class="markdownTableBodyNone">Move left/right    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>Q</code>/<code>E</code>   </td><td class="markdownTableBodyNone">Turn left/right   </td></tr>
+</table>
+<h3><a class="anchor" id="autotoc_md7"></a>
+Options</h3>
+<p><code>untextured</code> takes the following options:</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Option   </th><th class="markdownTableHeadNone">Description    </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>-w width</code>   </td><td class="markdownTableBodyNone">Window width in pixels (default: 800)    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><code>-h height</code>   </td><td class="markdownTableBodyNone">Window height in pixels (default: 600)    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>-f color</code>   </td><td class="markdownTableBodyNone">Color of the rays on the minimap (default: <code>FFFF0000</code>)    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><code>-b color</code>   </td><td class="markdownTableBodyNone">Background color (default: <code>FF000000</code>)    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>-v</code>   </td><td class="markdownTableBodyNone">Print the library version and exit   </td></tr>
+</table>
+<p>Colors are hexadecimal ARGB values.</p>
+<p><a class="anchor" id="example"></a> </p>
+<h2><a class="anchor" id="autotoc_md8"></a>
+Example</h2>
+<p>This program draws a room with a pillar in it and shows it until the window is closed.</p>
+<div class="fragment"><div class="line"><span class="preprocessor">#include &quot;<a class="code" href="raycast_8h.html">raycast/raycast.h</a>&quot;</span></div>
+<div class="line"> </div>
+<div class="line"><span class="keywordtype">int</span> main(<span class="keywordtype">int</span> argc, <span class="keywordtype">char</span>* argv[]) {</div>
+<div class="line">    <span class="keywordtype">int</span>           background  = 0xFF000000;</div>
+<div class="line">    <span class="keywordtype">int</span>           wallColor   = 0xFF0000FF;</div>
+<div class="line">    <span class="keywordtype">int</span>           pillarColor = 0xFF00FF00;</div>
+<div class="line">    <a class="code hl_struct" href="structRaycastRect.html">RaycastRect</a>   map         = { 0.0f, 0.0f, 10.0f, 10.0f };</div>
+<div class="line">    <a class="code hl_struct" href="structRaycastRect.html">RaycastRect</a>   room        = { 1.0f, 1.0f, 8.0f, 8.0f };</div>
+<div class="line">    <a class="code hl_struct" href="structRaycastRect.html">RaycastRect</a>   pillar      = { 6.0f, 3.0f, 1.0f, 1.0f };</div>
+<div class="line">    SDL_Window*   window      = NULL;</div>
+<div class="line">    SDL_Renderer* renderer    = NULL;</div>
+<div class="line">    SDL_Event     event;</div>
+<div class="line"> </div>
+<div class="line">    <span class="comment">// The direction is a unit vector. The plane is perpendicular to it, with length tan(fov / 2).</span></div>
+<div class="line">    <a class="code hl_struct" href="structRaycastCamera.html">RaycastCamera</a> camera = { .<a class="code hl_variable" href="structRaycastCamera.html#a0ff334e8f5f8e74503f80268b2746b5a">posX</a>   = 2.5f,</div>
+<div class="line">                             .posY   = 5.0f,</div>
+<div class="line">                             .dirX   = 1.0f,</div>
+<div class="line">                             .dirY   = 0.0f,</div>
+<div class="line">                             .planeX = 0.0f,</div>
+<div class="line">                             .planeY = 1.0f,</div>
+<div class="line">                             .fov    = 90 };</div>
+<div class="line"> </div>
+<div class="line">    <span class="keywordflow">if</span> (!SDL_Init(SDL_INIT_VIDEO)</div>
+<div class="line">        || !SDL_CreateWindowAndRenderer(<span class="stringliteral">&quot;Example&quot;</span>, 800, 600, 0, &amp;window, &amp;renderer)) {</div>
+<div class="line">        SDL_Log(<span class="stringliteral">&quot;Failed to start SDL: %s&quot;</span>, SDL_GetError());</div>
+<div class="line">        <span class="keywordflow">return</span> 1;</div>
+<div class="line">    }</div>
+<div class="line"> </div>
+<div class="line">    <a class="code hl_struct" href="structRaycaster.html">Raycaster</a>* raycaster = <a class="code hl_function" href="raycast_8c.html#ab26f2f272dff47d0ca4f0c333eaffe04">raycast_init</a>(10, 10);</div>
+<div class="line">    <span class="keywordflow">if</span> (!raycaster) {</div>
+<div class="line">        SDL_Log(<span class="stringliteral">&quot;Failed to create raycaster&quot;</span>);</div>
+<div class="line">        <span class="keywordflow">return</span> 1;</div>
+<div class="line">    }</div>
+<div class="line"> </div>
+<div class="line">    <span class="comment">// Fill the map with walls, then clear the room. Cleared cells are RAYCAST_EMPTY.</span></div>
+<div class="line">    <a class="code hl_function" href="raycast_8c.html#abf39a86b1c4b018c0dc0046545acf7ed">raycast_draw</a>(raycaster, &amp;map, &amp;wallColor);</div>
+<div class="line">    <a class="code hl_function" href="raycast_8c.html#aa511c202dc11f8ec4f84851be5c9e4aa">raycast_erase</a>(raycaster, &amp;room);</div>
+<div class="line">    <a class="code hl_function" href="raycast_8c.html#abf39a86b1c4b018c0dc0046545acf7ed">raycast_draw</a>(raycaster, &amp;pillar, &amp;pillarColor);</div>
+<div class="line"> </div>
+<div class="line">    <span class="keywordflow">while</span> (SDL_WaitEvent(&amp;event) &amp;&amp; event.type != SDL_EVENT_QUIT) {</div>
+<div class="line">        <a class="code hl_function" href="raycast_8c.html#ae3a2bb7e028e4e3a24cf751600ae9b5d">raycast_render</a>(raycaster, &amp;camera, renderer, 800, 600, &amp;background);</div>
+<div class="line">        SDL_RenderPresent(renderer);</div>
+<div class="line">    }</div>
+<div class="line"> </div>
+<div class="line">    <a class="code hl_function" href="raycast_8c.html#aa58f1a011a3e12428cde979356e647e4">raycast_destroy</a>(raycaster);</div>
+<div class="line">    SDL_DestroyRenderer(renderer);</div>
+<div class="line">    SDL_DestroyWindow(window);</div>
+<div class="line">    SDL_Quit();</div>
+<div class="line">    <span class="keywordflow">return</span> 0;</div>
+<div class="line">}</div>
+<div class="ttc" id="araycast_8c_html_aa511c202dc11f8ec4f84851be5c9e4aa"><div class="ttname"><a href="raycast_8c.html#aa511c202dc11f8ec4f84851be5c9e4aa">raycast_erase</a></div><div class="ttdeci">void raycast_erase(Raycaster *raycaster, const RaycastRect *rect)</div><div class="ttdoc">Erase a rectangle area on the Raycaster map.</div><div class="ttdef"><b>Definition:</b> raycast.c:742</div></div>
+<div class="ttc" id="araycast_8c_html_aa58f1a011a3e12428cde979356e647e4"><div class="ttname"><a href="raycast_8c.html#aa58f1a011a3e12428cde979356e647e4">raycast_destroy</a></div><div class="ttdeci">void raycast_destroy(Raycaster *raycaster)</div><div class="ttdoc">Destroy a Raycaster instance.</div><div class="ttdef"><b>Definition:</b> raycast.c:655</div></div>
+<div class="ttc" id="araycast_8c_html_ab26f2f272dff47d0ca4f0c333eaffe04"><div class="ttname"><a href="raycast_8c.html#ab26f2f272dff47d0ca4f0c333eaffe04">raycast_init</a></div><div class="ttdeci">Raycaster * raycast_init(int w, int h)</div><div class="ttdoc">Initialize a Raycaster instance.</div><div class="ttdef"><b>Definition:</b> raycast.c:757</div></div>
+<div class="ttc" id="araycast_8c_html_abf39a86b1c4b018c0dc0046545acf7ed"><div class="ttname"><a href="raycast_8c.html#abf39a86b1c4b018c0dc0046545acf7ed">raycast_draw</a></div><div class="ttdeci">void raycast_draw(Raycaster *raycaster, const RaycastRect *rect, const int *color)</div><div class="ttdoc">Draw a rectangle on the Raycaster map.</div><div class="ttdef"><b>Definition:</b> raycast.c:719</div></div>
+<div class="ttc" id="araycast_8c_html_ae3a2bb7e028e4e3a24cf751600ae9b5d"><div class="ttname"><a href="raycast_8c.html#ae3a2bb7e028e4e3a24cf751600ae9b5d">raycast_render</a></div><div class="ttdeci">void raycast_render(Raycaster *raycaster, const RaycastCamera *camera, SDL_Renderer *renderer, int w, int h, const int *background)</div><div class="ttdoc">Render the Raycaster map to the display.</div><div class="ttdef"><b>Definition:</b> raycast.c:1071</div></div>
+<div class="ttc" id="araycast_8h_html"><div class="ttname"><a href="raycast_8h.html">raycast.h</a></div></div>
+<div class="ttc" id="astructRaycastCamera_html"><div class="ttname"><a href="structRaycastCamera.html">RaycastCamera</a></div><div class="ttdoc">Raycast camera structure.</div><div class="ttdef"><b>Definition:</b> raycast.h:124</div></div>
+<div class="ttc" id="astructRaycastCamera_html_a0ff334e8f5f8e74503f80268b2746b5a"><div class="ttname"><a href="structRaycastCamera.html#a0ff334e8f5f8e74503f80268b2746b5a">RaycastCamera::posX</a></div><div class="ttdeci">float posX</div><div class="ttdoc">X coordinate.</div><div class="ttdef"><b>Definition:</b> raycast.h:125</div></div>
+<div class="ttc" id="astructRaycastRect_html"><div class="ttname"><a href="structRaycastRect.html">RaycastRect</a></div><div class="ttdoc">Raycast rectangle structure.</div><div class="ttdef"><b>Definition:</b> raycast.h:113</div></div>
+<div class="ttc" id="astructRaycaster_html"><div class="ttname"><a href="structRaycaster.html">Raycaster</a></div><div class="ttdoc">Raycaster structure.</div><div class="ttdef"><b>Definition:</b> raycast.h:95</div></div>
+</div><!-- fragment --><p>To build it, save it as <code>example.c</code> in the root of the repository and build the library. Then, with SDL3 and pkg-config installed, run:</p>
+<div class="fragment"><div class="line">cc example.c -o example -Isrc build/src/libraycast_static.a $(pkg-config --cflags --libs sdl3) -lm</div>
+</div><!-- fragment --><p><a class="anchor" id="testing"></a> </p>
+<h2><a class="anchor" id="autotoc_md9"></a>
+Testing</h2>
+<p>The tests also require <a href="https://www.ruby-lang.org/">Ruby</a>, which generates the test runner.</p>
+<h3><a class="anchor" id="autotoc_md10"></a>
 Linux / macOS</h3>
-<div class="fragment"><div class="line">git submodule update</div>
+<div class="fragment"><div class="line">git submodule update --init</div>
 <div class="line">cmake -S . -B build -DTEST=ON</div>
 <div class="line">cmake --build build</div>
 <div class="line">cd build</div>
 <div class="line">ctest --verbose</div>
-</div><!-- fragment --><h2><a class="anchor" id="autotoc_md7"></a>
+</div><!-- fragment --><p><a class="anchor" id="showcase"></a> </p>
+<h2><a class="anchor" id="autotoc_md11"></a>
 Showcase</h2>
 <p><img src="https://github.com/bmoneill/largegifs/blob/main/raycast-demo.gif?raw=true" alt="Textured 3D View" class="inline"/></p>
-<h2><a class="anchor" id="autotoc_md8"></a>
+<p><a class="anchor" id="documentation"></a> </p>
+<h2><a class="anchor" id="autotoc_md12"></a>
 Documentation</h2>
 <p><a href="https://bmoneill.github.io/raycast/">Library documentation is available here</a>.</p>
-<h2><a class="anchor" id="autotoc_md9"></a>
+<p><a class="anchor" id="further-reading"></a> </p>
+<h2><a class="anchor" id="autotoc_md13"></a>
 Further Reading</h2>
 <ul>
 <li><a href="https://lodev.org/cgtutor/raycasting.html">Lode's Computer Graphics Tutorial</a></li>
 </ul>
-<h2><a class="anchor" id="autotoc_md10"></a>
+<p><a class="anchor" id="bugs"></a> </p>
+<h2><a class="anchor" id="autotoc_md14"></a>
 Bugs</h2>
 <p>If you find a bug, submit an issue, PR, or email me with a description and/or patch.</p>
-<h2><a class="anchor" id="autotoc_md11"></a>
+<p><a class="anchor" id="license"></a> </p>
+<h2><a class="anchor" id="autotoc_md15"></a>
 License</h2>
 <p>Copyright (c) 2025-2026 Ben O'Neill <a href="#" onclick="location.href='mai'+'lto:'+'ben'+'@o'+'nei'+'ll'+'.sh'; return false;">ben@o<span class="obfuscator">.nosp@m.</span>neil<span class="obfuscator">.nosp@m.</span>l.sh</a>. This work is released under the terms of the MIT License. See [LICENSE](LICENSE) for the license terms. </p>
 </div></div><!-- PageDoc -->

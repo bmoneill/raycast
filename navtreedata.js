@@ -32,14 +32,19 @@ var NAVTREE =
         [ "Requirements", "index.html#autotoc_md3", null ],
         [ "Linux / macOS / Windows (WSL or MinGW)", "index.html#autotoc_md4", null ]
       ] ],
-      [ "Testing", "index.html#autotoc_md5", [
-        [ "Linux / macOS", "index.html#autotoc_md6", null ]
+      [ "Demos", "index.html#autotoc_md5", [
+        [ "Controls", "index.html#autotoc_md6", null ],
+        [ "Options", "index.html#autotoc_md7", null ]
       ] ],
-      [ "Showcase", "index.html#autotoc_md7", null ],
-      [ "Documentation", "index.html#autotoc_md8", null ],
-      [ "Further Reading", "index.html#autotoc_md9", null ],
-      [ "Bugs", "index.html#autotoc_md10", null ],
-      [ "License", "index.html#autotoc_md11", null ],
+      [ "Example", "index.html#autotoc_md8", null ],
+      [ "Testing", "index.html#autotoc_md9", [
+        [ "Linux / macOS", "index.html#autotoc_md10", null ]
+      ] ],
+      [ "Showcase", "index.html#autotoc_md11", null ],
+      [ "Documentation", "index.html#autotoc_md12", null ],
+      [ "Further Reading", "index.html#autotoc_md13", null ],
+      [ "Bugs", "index.html#autotoc_md14", null ],
+      [ "License", "index.html#autotoc_md15", null ],
       [ "Data Structures", "annotated.html", "annotated_dup" ],
       [ "Data Structure Index", "classes.html", null ],
       [ "Data Fields", "functions.html", [
