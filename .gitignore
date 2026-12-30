@@ -1,6 +1,7 @@
 vgcore.*
 build/
 docs/
+.DS_Store
 
 # Editor stuff
 .clangd
