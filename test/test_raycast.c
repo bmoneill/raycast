@@ -69,6 +69,28 @@ void test_raycast_init_ptr_failure_keeps_contents(void) {
     TEST_ASSERT_FALSE(raycast_collides(raycaster, 2.5f, 3.5f));
 }
 
+void test_raycast_destroy_ptr(void) {
+    Raycaster local = { 0 };
+    raycast_destroy_ptr(&local);
+    raycast_destroy_ptr(NULL);
+
+    for (int i = 0; i < 2; i++) {
+        TEST_ASSERT_EQUAL_INT(0, raycast_init_ptr(&local, 4, 3));
+        TEST_ASSERT_EQUAL_INT(0, raycast_add_texture(&local, raycast_texture_create(2, 2)));
+        raycast_add_sprite(&local, raycast_sprite_create(1.5f, 1.5f, NULL, 0));
+
+        raycast_destroy_ptr(&local);
+        TEST_ASSERT_NULL(local.map);
+        TEST_ASSERT_NULL(local.floorMap);
+        TEST_ASSERT_NULL(local.ceilMap);
+        TEST_ASSERT_NULL(local.textures);
+        TEST_ASSERT_NULL(local.sprites);
+        TEST_ASSERT_EQUAL_INT(0, local.width);
+        TEST_ASSERT_EQUAL_INT(0, local.textureCount);
+        TEST_ASSERT_EQUAL_INT(0, local.spriteCount);
+    }
+}
+
 void test_raycast_draw(void) {
     INIT(100, 50);
     RaycastRect rect  = { 10, 5, 20, 10 };

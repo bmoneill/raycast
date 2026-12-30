@@ -649,6 +649,7 @@ static void free_contents(Raycaster* raycaster) {
  *
  * This function frees the Raycaster instance, its maps, and all textures and sprites that
  * have been added to it. The instance must have been allocated by raycast_init() or malloc().
+ * Use raycast_destroy_ptr() for an instance that is on the stack or part of another struct.
  *
  * @param raycaster The Raycaster instance to destroy.
  */
@@ -656,6 +657,21 @@ void raycast_destroy(Raycaster* raycaster) {
     if (raycaster) {
         free_contents(raycaster);
         free(raycaster);
+    }
+}
+
+/**
+ * @brief Free everything a Raycaster instance owns, but not the instance itself.
+ *
+ * This function frees the maps, textures and sprites of an instance that was initialized with
+ * raycast_init_ptr(). The instance is zeroed, so it can be initialized again.
+ *
+ * @param raycaster The Raycaster instance to clean up.
+ */
+void raycast_destroy_ptr(Raycaster* raycaster) {
+    if (raycaster) {
+        free_contents(raycaster);
+        *raycaster = (Raycaster){ 0 };
     }
 }
 
@@ -779,6 +795,9 @@ Raycaster* raycast_init(int w, int h) {
  * The instance must be zeroed (e.g. allocated with calloc()) before it is initialized for the first time.
  * When an instance is re-initialized, its maps and all textures and sprites that have been added to it are freed.
  * On failure the instance is left unchanged.
+ *
+ * Free the instance with raycast_destroy(), or with raycast_destroy_ptr() if it was not allocated with malloc()
+ * or calloc().
  *
  * @param raycaster The Raycaster to initialize.
  * @param w The width of the Raycaster map. Must be positive.
