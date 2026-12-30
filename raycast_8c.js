@@ -2,6 +2,7 @@ var raycast_8c =
 [
     [ "SpriteOrder", "structSpriteOrder.html", "structSpriteOrder" ],
     [ "CameraBasis", "structCameraBasis.html", "structCameraBasis" ],
+    [ "CAMERA_MAX_STEP", "raycast_8c.html#af1e99fcb74724733f6246a6b0da133f0", null ],
     [ "MIN_HIT_DISTANCE", "raycast_8c.html#a548f682b2c13e5f92fffdc6944634a62", null ],
     [ "raycast_add_ceiling", "raycast_8c.html#a1fa0ceed091e2b3fd89d85b76794669d", null ],
     [ "raycast_add_floor", "raycast_8c.html#a03c7f69f9cab129fdd60d93c9ec545cc", null ],

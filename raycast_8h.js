@@ -9,6 +9,7 @@ var raycast_8h =
     [ "RAYCAST_EMPTY", "raycast_8h.html#a5eb06279dddba2157bb7bff788db4bbc", null ],
     [ "RAYCAST_SPRITE_COLLISION_RADIUS", "raycast_8h.html#a4c541ed0387e7186a478740804c124c9", null ],
     [ "RAYCAST_VERSION", "raycast_8h.html#aa876f913258beec082e707b19374023a", null ],
+    [ "RAYCAST_WALL_COLLISION_RADIUS", "raycast_8h.html#af439a64a999939c49afe8bb7dd6d4cbc", null ],
     [ "RaycastDirection", "raycast_8h.html#a3fb1488b5c585184a8ab764c2e9346e2", [
       [ "RAYCAST_FORWARD", "raycast_8h.html#a3fb1488b5c585184a8ab764c2e9346e2a30786283d189fac4c894883d50987515", null ],
       [ "RAYCAST_BACKWARD", "raycast_8h.html#a3fb1488b5c585184a8ab764c2e9346e2af2f4ecc6752e8b0cc07e28685ad999d9", null ],
