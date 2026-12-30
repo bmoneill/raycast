@@ -1,6 +1,5 @@
 #include "raycast.h"
 
-#include <SDL3/SDL_oldnames.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -8,7 +7,7 @@
 static int  get_or_add_texture(Raycaster* raycaster, RaycastTexture* texture);
 static void render_sprites(Raycaster*           raycaster,
                            const RaycastCamera* camera,
-                           SDL_Renderer*        renderer,
+                           uint32_t*            pixels,
                            int                  w,
                            int                  h,
                            float*               zBuffer);
@@ -31,44 +30,144 @@ static int compare_sprite_order(const void* a, const void* b) {
 }
 
 /**
- * @brief Cast a ray from a point at a given angle and return the distance to the first non-black pixel.
+ * @brief Smallest distance reported for a hit.
  *
- * This function simulates raycasting by moving step-by-step from the starting point in the specified direction
- * until it hits a non-black pixel or goes out of bounds. It returns the distance traveled
- * from the starting point to the hit point.
+ * Keeps a wall touching the starting point distinct from a miss.
+ */
+#define MIN_HIT_DISTANCE 0.0001f
+
+/**
+ * @brief Check whether a map cell value means that the cell is empty.
+ *
+ * Textured maps may also use -1, which is not a valid texture ID. In untextured maps -1 is
+ * opaque white.
+ *
+ * @param raycaster The Raycaster instance containing the map.
+ * @param cell The value of the map cell.
+ * @return true if the cell is empty, false if it is a wall.
+ */
+static bool is_empty(const Raycaster* raycaster, int cell) {
+    return cell == RAYCAST_EMPTY || (raycaster->textured && cell == -1);
+}
+
+/**
+ * @brief Cast a ray along a direction vector using DDA.
+ *
+ * The distance is measured in multiples of the direction vector: the length of the ray for a unit
+ * vector, or the perpendicular depth for a ray from column_ray().
+ *
+ * The cell containing the starting point is skipped, so a ray that starts inside a wall reports the
+ * next one. A starting point on a cell boundary belongs to the cell that the ray enters, and that
+ * cell is not skipped.
+ *
+ * @param raycaster The Raycaster instance containing the map.
+ * @param x The x coordinate of the starting point.
+ * @param y The y coordinate of the starting point.
+ * @param rayDirX The x component of the direction vector.
+ * @param rayDirY The y component of the direction vector.
+ * @param hit Pointer to store the hit information. textureId receives the value of the map cell.
+ */
+static void cast_ray(
+    const Raycaster* raycaster, float x, float y, float rayDirX, float rayDirY, RaycastHit* hit) {
+    hit->distance  = 0.0f;
+    hit->wallX     = 0.0f;
+    hit->side      = 0;
+    hit->textureId = -1;
+    hit->hit       = 0;
+
+    if (!(x >= 0 && x <= raycaster->width && y >= 0 && y <= raycaster->height)) {
+        return;
+    }
+
+    int  mapX  = (int) x;
+    int  mapY  = (int) y;
+    int  stepX = (rayDirX < 0) ? -1 : 1;
+    int  stepY = (rayDirY < 0) ? -1 : 1;
+
+    bool edgeX = (x == mapX && rayDirX != 0);
+    bool edgeY = (y == mapY && rayDirY != 0);
+    if (edgeX && stepX < 0) {
+        mapX--;
+    }
+    if (edgeY && stepY < 0) {
+        mapY--;
+    }
+
+    float deltaDistX = (rayDirX == 0) ? 1e30f : fabsf(1.0f / rayDirX);
+    float deltaDistY = (rayDirY == 0) ? 1e30f : fabsf(1.0f / rayDirY);
+    float sideDistX  = ((stepX < 0) ? (x - mapX) : (mapX + 1.0f - x)) * deltaDistX;
+    float sideDistY  = ((stepY < 0) ? (y - mapY) : (mapY + 1.0f - y)) * deltaDistY;
+
+    // Perform DDA
+    int   side     = edgeX ? 0 : 1;
+    float distance = 0.0f;
+    bool  skip     = !edgeX && !edgeY;
+    while (mapX >= 0 && mapX < raycaster->width && mapY >= 0 && mapY < raycaster->height) {
+        int cell = raycaster->map[mapY * raycaster->width + mapX];
+        if (!skip && !is_empty(raycaster, cell)) {
+            float wallX    = (side == 0) ? y + distance * rayDirY : x + distance * rayDirX;
+
+            hit->distance  = (distance > MIN_HIT_DISTANCE) ? distance : MIN_HIT_DISTANCE;
+            hit->wallX     = wallX - floorf(wallX);
+            hit->side      = side;
+            hit->textureId = cell;
+            hit->hit       = 1;
+            return;
+        }
+
+        skip = false;
+        if (sideDistX < sideDistY) {
+            sideDistX += deltaDistX;
+            mapX += stepX;
+            side     = 0;
+            distance = (mapX - x + (1 - stepX) / 2) / rayDirX;
+        } else {
+            sideDistY += deltaDistY;
+            mapY += stepY;
+            side     = 1;
+            distance = (mapY - y + (1 - stepY) / 2) / rayDirY;
+        }
+    }
+}
+
+/**
+ * @brief Cast a ray from a point at a given angle and return the distance to the first wall.
+ *
+ * This function performs DDA raycasting until the ray hits a cell that is not empty or leaves the
+ * map. A starting point inside a wall reports that wall.
  *
  * @param raycaster The Raycaster instance containing the map.
  * @param x The x coordinate of the starting point.
  * @param y The y coordinate of the starting point.
  * @param angle The angle of the ray in degrees.
- * @param hitColor Pointer to store the color of the hit pixel (if any).
+ * @param hitColor Pointer to store the map value of the wall. Not changed if no hit is found.
  *
- * @return The distance to the first non-black pixel, or 0 if no hit is found.
+ * @return The length of the ray up to the wall (always positive), or 0 if no hit is found.
  */
 float raycast_cast(Raycaster* raycaster, float x, float y, float angle, int* hitColor) {
-    float currentX = x;
-    float currentY = y;
-    while (currentX >= 0 && currentX < raycaster->width && currentY >= 0
-           && currentY < raycaster->height) {
-        int mapX = (int) currentX;
-        int mapY = (int) currentY;
-        if (raycaster->map[mapY * raycaster->width + mapX] != -1) {
-            float dx  = currentX - x;
-            float dy  = currentY - y;
-            *hitColor = raycaster->map[mapY * raycaster->width + mapX];
-            return sqrtf(dx * dx + dy * dy);
+    if (x >= 0 && x < raycaster->width && y >= 0 && y < raycaster->height) {
+        int cell = raycaster->map[(int) y * raycaster->width + (int) x];
+        if (!is_empty(raycaster, cell)) {
+            *hitColor = cell;
+            return MIN_HIT_DISTANCE;
         }
-        currentX += cosf(angle * (M_PI / 180.0f));
-        currentY += sinf(angle * (M_PI / 180.0f));
     }
-    return 0.0f;
+
+    RaycastHit hit;
+    float      radians = angle * (M_PI / 180.0f);
+    cast_ray(raycaster, x, y, cosf(radians), sinf(radians), &hit);
+    if (hit.hit) {
+        *hitColor = hit.textureId;
+    }
+    return hit.distance;
 }
 
 /**
  * @brief Cast a ray with texture information.
  *
  * This function performs DDA raycasting to find wall intersections and returns
- * detailed hit information including texture coordinates.
+ * detailed hit information including texture coordinates. A starting point inside
+ * a wall reports the next wall.
  *
  * @param raycaster The Raycaster instance containing the map.
  * @param x The x coordinate of the starting point.
@@ -77,90 +176,8 @@ float raycast_cast(Raycaster* raycaster, float x, float y, float angle, int* hit
  * @param hit Pointer to store the hit information.
  */
 void raycast_cast_textured(Raycaster* raycaster, float x, float y, float angle, RaycastHit* hit) {
-    float radians    = angle * (M_PI / 180.0f);
-    float rayDirX    = cosf(radians);
-    float rayDirY    = sinf(radians);
-
-    int   mapX       = (int) x;
-    int   mapY       = (int) y;
-
-    float deltaDistX = (rayDirX == 0) ? 1e30f : fabsf(1.0f / rayDirX);
-    float deltaDistY = (rayDirY == 0) ? 1e30f : fabsf(1.0f / rayDirY);
-
-    int   stepX;
-    int   stepY;
-    float sideDistX;
-    float sideDistY;
-
-    if (rayDirX < 0) {
-        stepX     = -1;
-        sideDistX = (x - mapX) * deltaDistX;
-    } else {
-        stepX     = 1;
-        sideDistX = (mapX + 1.0f - x) * deltaDistX;
-    }
-
-    if (rayDirY < 0) {
-        stepY     = -1;
-        sideDistY = (y - mapY) * deltaDistY;
-    } else {
-        stepY     = 1;
-        sideDistY = (mapY + 1.0f - y) * deltaDistY;
-    }
-
-    // Perform DDA
-    int  side     = 0;
-    bool hitWall  = false;
-    int  maxSteps = raycaster->width + raycaster->height;
-    for (int i = 0; i < maxSteps && !hitWall; i++) {
-        if (sideDistX < sideDistY) {
-            sideDistX += deltaDistX;
-            mapX += stepX;
-            side = 0;
-        } else {
-            sideDistY += deltaDistY;
-            mapY += stepY;
-            side = 1;
-        }
-
-        if (mapX < 0 || mapX >= raycaster->width || mapY < 0 || mapY >= raycaster->height) {
-            break;
-        }
-
-        if (raycaster->map[mapY * raycaster->width + mapX] != RAYCAST_EMPTY) {
-            hitWall = true;
-        }
-    }
-
-    if (!hitWall) {
-        hit->distance  = 0.0f;
-        hit->wallX     = 0.0f;
-        hit->side      = 0;
-        hit->textureId = -1;
-        return;
-    }
-
-    float perpWallDist;
-    if (side == 0) {
-        perpWallDist = (mapX - x + (1 - stepX) / 2) / rayDirX;
-    } else {
-        perpWallDist = (mapY - y + (1 - stepY) / 2) / rayDirY;
-    }
-
-    float wallX;
-    if (side == 0) {
-        wallX = y + perpWallDist * rayDirY;
-    } else {
-        wallX = x + perpWallDist * rayDirX;
-    }
-    wallX -= floorf(wallX);
-
-    int textureId  = raycaster->map[mapY * raycaster->width + mapX];
-
-    hit->distance  = perpWallDist;
-    hit->wallX     = wallX;
-    hit->side      = side;
-    hit->textureId = textureId;
+    float radians = angle * (M_PI / 180.0f);
+    cast_ray(raycaster, x, y, cosf(radians), sinf(radians), hit);
 }
 
 /**
@@ -584,7 +601,7 @@ bool raycast_collides(Raycaster* raycaster, float x, float y) {
     }
     int mapX = (int) x;
     int mapY = (int) y;
-    if (raycaster->map[mapY * raycaster->width + mapX] != -1) {
+    if (!is_empty(raycaster, raycaster->map[mapY * raycaster->width + mapX])) {
         return true;
     }
     return false;
@@ -705,7 +722,8 @@ void raycast_draw(Raycaster* raycaster, const RaycastRect* rect, const int* colo
  * @param rect The rectangle area to erase, defined by its top-left point and size.
  */
 void raycast_erase(Raycaster* raycaster, const RaycastRect* rect) {
-    raycast_draw(raycaster, rect, &RAYCAST_EMPTY);
+    int empty = RAYCAST_EMPTY;
+    raycast_draw(raycaster, rect, &empty);
 }
 
 /**
@@ -825,7 +843,100 @@ void raycast_move_camera_with_collision(Raycaster*       raycaster,
 }
 
 /**
+ * @brief Unit direction and matching projection plane of a camera.
+ */
+typedef struct {
+    float dirX; //!< Direction x (unit length)
+    float dirY; //!< Direction y (unit length)
+    float planeX; //!< Projection plane x (length tan(fov / 2))
+    float planeY; //!< Projection plane y (length tan(fov / 2))
+} CameraBasis;
+
+/**
+ * @brief Get the unit direction and projection plane of a camera.
+ *
+ * The plane is derived from the direction and fov, so camera->planeX and camera->planeY are not
+ * read. The direction may have any length; a zero vector is treated as (1, 0). The field of view is
+ * limited to 1-179 degrees.
+ *
+ * @param camera The camera to read.
+ * @return The basis shared by walls, floors, ceilings, sprites and minimap rays.
+ */
+static CameraBasis get_camera_basis(const RaycastCamera* camera) {
+    CameraBasis basis  = { 1.0f, 0.0f, 0.0f, 0.0f };
+    float       length = hypotf(camera->dirX, camera->dirY);
+    if (length > 0.0f) {
+        basis.dirX = camera->dirX / length;
+        basis.dirY = camera->dirY / length;
+    }
+
+    float planeLength = tanf(SDL_clamp(camera->fov, 1, 179) * (M_PI / 360.0f));
+    basis.planeX      = -basis.dirY * planeLength;
+    basis.planeY      = basis.dirX * planeLength;
+    return basis;
+}
+
+/**
+ * @brief Get the ray through the center of a screen column.
+ *
+ * @param basis The camera basis.
+ * @param x The screen column.
+ * @param w The number of screen columns.
+ * @param rayDirX Pointer to store the x component of the ray.
+ * @param rayDirY Pointer to store the y component of the ray.
+ */
+static void column_ray(const CameraBasis* basis, int x, int w, float* rayDirX, float* rayDirY) {
+    float cameraX = 2.0f * (x + 0.5f) / w - 1.0f;
+    *rayDirX      = basis->dirX + basis->planeX * cameraX;
+    *rayDirY      = basis->dirY + basis->planeY * cameraX;
+}
+
+/**
+ * @brief Get the first pixel whose center is at or after an edge, limited to the screen.
+ *
+ * @param edge The position of the edge in pixels. May be far outside the screen.
+ * @param limit The size of the screen in pixels.
+ * @return The pixel, from 0 to @p limit.
+ */
+static int edge_to_pixel(float edge, int limit) {
+    float pixel = ceilf(edge - 0.5f);
+    if (!(pixel > 0.0f)) {
+        return 0;
+    }
+    return (pixel < limit) ? (int) pixel : limit;
+}
+
+/**
+ * @brief Look up a texture by ID.
+ *
+ * @param raycaster The Raycaster instance.
+ * @param id The texture ID.
+ * @return The texture, or NULL if there is no texture with this ID.
+ */
+static const RaycastTexture* find_texture(const Raycaster* raycaster, int id) {
+    return (id >= 0 && id < raycaster->textureCount) ? raycaster->textures[id] : NULL;
+}
+
+/**
+ * @brief Get the texture pixel at a position given as fractions of the texture size.
+ *
+ * @param texture The texture to sample.
+ * @param u The horizontal position (0.0 to 1.0).
+ * @param v The vertical position (0.0 to 1.0).
+ * @return The ARGB color of the pixel.
+ */
+static uint32_t sample_texture(const RaycastTexture* texture, float u, float v) {
+    int texX = (int) (u * texture->width);
+    int texY = (int) (v * texture->height);
+    texX     = SDL_clamp(texX, 0, texture->width - 1);
+    texY     = SDL_clamp(texY, 0, texture->height - 1);
+    return (uint32_t) texture->pixels[texY * texture->width + texX];
+}
+
+/**
  * @brief Render the Raycaster map to the display.
+ *
+ * Nothing is drawn if a pointer is NULL or the size is not positive.
  *
  * @param raycaster The Raycaster instance to render.
  * @param camera The camera settings for rendering.
@@ -840,30 +951,34 @@ void raycast_render(Raycaster*           raycaster,
                     int                  w,
                     int                  h,
                     const int*           background) {
-    float direction = atan2f(camera->dirY, camera->dirX) * (180.0f / M_PI);
+    if (!raycaster || !camera || !renderer || !background || w <= 0 || h <= 0) {
+        return;
+    }
+
+    CameraBasis basis = get_camera_basis(camera);
+    SDL_FRect   area  = { 0.0f, 0.0f, (float) w, (float) h };
+    raycast_set_draw_color(renderer, background);
+    SDL_RenderFillRect(renderer, &area);
 
     // Render each vertical slice (column) of the screen
     for (int x = 0; x < w; x++) {
-        float angle    = direction - (camera->fov / 2.0f) + (camera->fov * x) / w;
-        int   hitColor = RAYCAST_EMPTY;
-        float distance = raycast_cast(raycaster, camera->posX, camera->posY, angle, &hitColor);
+        float      rayDirX;
+        float      rayDirY;
+        RaycastHit hit;
+        column_ray(&basis, x, w, &rayDirX, &rayDirY);
+        cast_ray(raycaster, camera->posX, camera->posY, rayDirX, rayDirY, &hit);
+        if (!hit.hit) {
+            continue;
+        }
 
         // Simple wall height calculation (inverse proportional to distance)
-        int wallHeight = (distance > 0.0f) ? (int) (h / (distance + 0.0001f)) : 0;
-        int wallTop    = (h - wallHeight) / 2;
-        int wallBottom = wallTop + wallHeight;
-
-        // Draw background above wall
-        raycast_set_draw_color(renderer, background);
-        SDL_RenderLine(renderer, x, 0, x, wallTop);
-
-        // Draw wall slice
-        raycast_set_draw_color(renderer, (hitColor == RAYCAST_EMPTY) ? background : &hitColor);
-        SDL_RenderLine(renderer, x, wallTop, x, wallBottom);
-
-        // Draw background below wall
-        raycast_set_draw_color(renderer, background);
-        SDL_RenderLine(renderer, x, wallBottom, x, h);
+        float wallHeight = h / hit.distance;
+        int   wallTop    = edge_to_pixel((h - wallHeight) / 2.0f, h);
+        int   wallBottom = edge_to_pixel((h + wallHeight) / 2.0f, h);
+        if (wallTop < wallBottom) {
+            raycast_set_draw_color(renderer, &hit.textureId);
+            SDL_RenderLine(renderer, x, wallTop, x, wallBottom - 1);
+        }
     }
 }
 
@@ -879,89 +994,73 @@ void raycast_render(Raycaster*           raycaster,
  *
  * @param raycaster The Raycaster instance.
  * @param camera    The active camera.
- * @param renderer  SDL renderer to draw into.
+ * @param pixels    ARGB pixel buffer to draw into (w * h pixels).
  * @param w         Render width in pixels.
  * @param h         Render height in pixels.
  * @param background Fallback ARGB color for cells with no floor/ceiling texture.
  */
 static void render_floor_ceiling(Raycaster*           raycaster,
                                  const RaycastCamera* camera,
-                                 SDL_Renderer*        renderer,
+                                 uint32_t*            pixels,
                                  int                  w,
                                  int                  h,
-                                 const int*           background) {
-    /* The left-most and right-most ray directions for this frame. */
-    float rayDirX0 = camera->dirX - camera->planeX;
-    float rayDirY0 = camera->dirY - camera->planeY;
-    float rayDirX1 = camera->dirX + camera->planeX;
-    float rayDirY1 = camera->dirY + camera->planeY;
-
-    int   halfH    = h / 2;
+                                 uint32_t             background) {
+    /* Ray direction of the left-most column and step between adjacent columns. */
+    CameraBasis basis = get_camera_basis(camera);
+    float       rayDirX0;
+    float       rayDirY0;
+    float       rayStepX = 2.0f * basis.planeX / (float) w;
+    float       rayStepY = 2.0f * basis.planeY / (float) w;
+    column_ray(&basis, 0, w, &rayDirX0, &rayDirY0);
 
     for (int y = 0; y < h; y++) {
-        int isFloor = (y >= halfH);
+        uint32_t* row = pixels + (size_t) y * w;
 
         /*
-         * p is the number of pixels this row is away from the horizon.
+         * p is the distance in pixels from the horizon to the center of this row.
          * At the exact horizon (p == 0) the row projects to infinity;
          * fill it with the background colour and move on.
          */
-        float p = isFloor ? (float) (y - halfH) : (float) (halfH - y);
-        if (p < 1.0f) {
-            raycast_set_draw_color(renderer, background);
-            SDL_RenderLine(renderer, 0, y, w - 1, y);
+        float p = (float) y + 0.5f - (float) h / 2.0f;
+        if (p == 0.0f) {
+            for (int x = 0; x < w; x++) {
+                row[x] = background;
+            }
             continue;
         }
 
         /* Perpendicular distance from camera to the floor/ceiling plane. */
-        float rowDistance = (0.5f * (float) h) / p;
+        float rowDistance = (0.5f * (float) h) / fabsf(p);
 
         /* World-space step between adjacent screen columns on this row. */
-        float floorStepX = rowDistance * (rayDirX1 - rayDirX0) / (float) w;
-        float floorStepY = rowDistance * (rayDirY1 - rayDirY0) / (float) w;
+        float floorStepX = rowDistance * rayStepX;
+        float floorStepY = rowDistance * rayStepY;
 
         /* World-space position of the leftmost pixel on this row. */
-        float floorX  = camera->posX + rowDistance * rayDirX0;
-        float floorY  = camera->posY + rowDistance * rayDirY0;
+        float      startX  = camera->posX + rowDistance * rayDirX0;
+        float      startY  = camera->posY + rowDistance * rayDirY0;
 
-        int*  tileMap = isFloor ? raycaster->floorMap : raycaster->ceilMap;
+        const int* tileMap = (p > 0.0f) ? raycaster->floorMap : raycaster->ceilMap;
 
         for (int x = 0; x < w; x++) {
-            /* Map cell the current world position falls inside. */
-            int cellX = (int) floorf(floorX);
-            int cellY = (int) floorf(floorY);
+            float                 floorX  = startX + (float) x * floorStepX;
+            float                 floorY  = startY + (float) x * floorStepY;
+            const RaycastTexture* texture = NULL;
 
-            int texId = RAYCAST_EMPTY;
-            if (cellX >= 0 && cellX < raycaster->width && cellY >= 0 && cellY < raycaster->height) {
-                texId = tileMap[cellY * raycaster->width + cellX];
+            /* Fractional position within the cell gives texture UVs. */
+            float fracX = 0.0f;
+            float fracY = 0.0f;
+            if (floorX >= 0 && floorX < raycaster->width && floorY >= 0
+                && floorY < raycaster->height) {
+                /* Map cell the current world position falls inside. */
+                int cellX = (int) floorX;
+                int cellY = (int) floorY;
+                texture   = find_texture(raycaster, tileMap[cellY * raycaster->width + cellX]);
+                fracX     = floorX - (float) cellX;
+                fracY     = floorY - (float) cellY;
             }
 
-            int color;
-            if (texId >= 0 && texId < raycaster->textureCount) {
-                RaycastTexture* tex = raycaster->textures[texId];
-                /* Fractional position within the cell gives texture UVs. */
-                float fracX = floorX - floorf(floorX);
-                float fracY = floorY - floorf(floorY);
-                int   texX  = (int) (fracX * (float) tex->width);
-                int   texY  = (int) (fracY * (float) tex->height);
-                if (texX < 0)
-                    texX = 0;
-                if (texX >= tex->width)
-                    texX = tex->width - 1;
-                if (texY < 0)
-                    texY = 0;
-                if (texY >= tex->height)
-                    texY = tex->height - 1;
-                color = tex->pixels[texY * tex->width + texX];
-            } else {
-                color = *background;
-            }
-
-            raycast_set_draw_color(renderer, &color);
-            SDL_RenderPoint(renderer, (float) x, (float) y);
-
-            floorX += floorStepX;
-            floorY += floorStepY;
+            row[x] = texture ? sample_texture(texture, fracX, fracY) : background;
         }
     }
 }
@@ -979,14 +1078,14 @@ static void render_floor_ceiling(Raycaster*           raycaster,
  *
  * @param raycaster The Raycaster instance.
  * @param camera    The active camera.
- * @param renderer  SDL renderer to draw into.
+ * @param pixels    ARGB pixel buffer to draw into (w * h pixels).
  * @param w         Render width in pixels.
  * @param h         Render height in pixels.
  * @param zBuffer   Per-column perpendicular wall distances (length >= w).
  */
 static void render_sprites(Raycaster*           raycaster,
                            const RaycastCamera* camera,
-                           SDL_Renderer*        renderer,
+                           uint32_t*            pixels,
                            int                  w,
                            int                  h,
                            float*               zBuffer) {
@@ -1007,7 +1106,8 @@ static void render_sprites(Raycaster*           raycaster,
     qsort(order, (size_t) n, sizeof(SpriteOrder), compare_sprite_order);
 
     /* Inverse camera matrix: transforms world-space offsets into camera space. */
-    float invDet = 1.0f / (camera->planeX * camera->dirY - camera->dirX * camera->planeY);
+    CameraBasis basis  = get_camera_basis(camera);
+    float       invDet = 1.0f / (basis.planeX * basis.dirY - basis.dirX * basis.planeY);
 
     for (int s = 0; s < n; s++) {
         RaycastSprite* sprite = raycaster->sprites[order[s].index];
@@ -1018,59 +1118,64 @@ static void render_sprites(Raycaster*           raycaster,
         float spriteY = sprite->y - camera->posY;
 
         /* Camera-space transform. transformY is the perp. depth of the sprite. */
-        float transformX = invDet * (camera->dirY * spriteX - camera->dirX * spriteY);
-        float transformY = invDet * (-camera->planeY * spriteX + camera->planeX * spriteY);
+        float transformX = invDet * (basis.dirY * spriteX - basis.dirX * spriteY);
+        float transformY = invDet * (-basis.planeY * spriteX + basis.planeX * spriteY);
         if (transformY <= 0.0f)
             continue; /* behind or on the camera plane */
 
-        int spriteScreenX = (int) ((w / 2.0f) * (1.0f + transformX / transformY));
+        float spriteScreenX = (w / 2.0f) * (1.0f + transformX / transformY);
 
         /* Sprite occupies the same screen height as a wall at the same depth. */
-        int spriteH    = abs((int) ((float) h / transformY));
-        int spriteW    = spriteH;
+        float spriteSize = (float) h / transformY;
 
-        int drawStartY = -(spriteH / 2) + (h / 2);
-        int drawEndY   = (spriteH / 2) + (h / 2);
-        int drawStartX = -(spriteW / 2) + spriteScreenX;
-        int drawEndX   = (spriteW / 2) + spriteScreenX;
+        int   drawStartY = edge_to_pixel(((float) h - spriteSize) / 2.0f, h);
+        int   drawEndY   = edge_to_pixel(((float) h + spriteSize) / 2.0f, h);
+        int   drawStartX = edge_to_pixel(spriteScreenX - spriteSize / 2.0f, w);
+        int   drawEndX   = edge_to_pixel(spriteScreenX + spriteSize / 2.0f, w);
 
         for (int stripe = drawStartX; stripe < drawEndX; stripe++) {
-            if (stripe < 0 || stripe >= w)
-                continue;
-            /* Skip if a wall (or closer sprite) already owns this column. */
+            /* Skip if a wall already owns this column. */
             if (transformY >= zBuffer[stripe])
                 continue;
 
-            int texX = (int) ((float) (stripe - drawStartX) / (float) spriteW
-                              * (float) sprite->texture->width);
-            if (texX < 0)
-                texX = 0;
-            if (texX >= sprite->texture->width)
-                texX = sprite->texture->width - 1;
-
+            float u = 0.5f + ((float) stripe + 0.5f - spriteScreenX) / spriteSize;
             for (int y = drawStartY; y < drawEndY; y++) {
-                if (y < 0 || y >= h)
-                    continue;
-
-                int texY = (int) ((float) (y - drawStartY) / (float) spriteH
-                                  * (float) sprite->texture->height);
-                if (texY < 0)
-                    texY = 0;
-                if (texY >= sprite->texture->height)
-                    texY = sprite->texture->height - 1;
-
-                int color = sprite->texture->pixels[texY * sprite->texture->width + texX];
+                float    v     = 0.5f + ((float) y + 0.5f - (float) h / 2.0f) / spriteSize;
+                uint32_t color = sample_texture(sprite->texture, u, v);
                 /* Alpha == 0: transparent, skip. */
-                if (((color >> 24) & 0xFF) == 0)
+                if ((color >> 24) == 0)
                     continue;
 
-                raycast_set_draw_color(renderer, &color);
-                SDL_RenderPoint(renderer, (float) stripe, (float) y);
+                pixels[(size_t) y * w + stripe] = color;
             }
         }
     }
 
     free(order);
+}
+
+/**
+ * @brief Copy a pixel buffer to the top-left corner of the display.
+ *
+ * @param renderer The SDL_Renderer to use for rendering.
+ * @param pixels   ARGB pixel buffer (w * h pixels).
+ * @param w        Width of the buffer in pixels.
+ * @param h        Height of the buffer in pixels.
+ */
+static void render_pixels(SDL_Renderer* renderer, const uint32_t* pixels, int w, int h) {
+    SDL_Texture* texture
+        = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
+    if (!texture) {
+        return;
+    }
+
+    SDL_FRect area = { 0.0f, 0.0f, (float) w, (float) h };
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+    if (SDL_UpdateTexture(texture, NULL, pixels, w * (int) sizeof(uint32_t))) {
+        SDL_RenderTexture(renderer, texture, NULL, &area);
+    }
+    SDL_DestroyTexture(texture);
 }
 
 /**
@@ -1080,6 +1185,10 @@ static void render_sprites(Raycaster*           raycaster,
  * render_floor_ceiling()), then draws textured wall slices, then composites
  * sprites on top using a per-column Z-buffer.
  * Cells whose floor/ceiling map entry is RAYCAST_EMPTY fall back to @p background.
+ * Walls whose map entry is not the ID of a texture are drawn with the entry as their color.
+ *
+ * The view is drawn into a pixel buffer that replaces the rendering area in one step. Nothing is
+ * drawn if a pointer is NULL, the size is not positive or memory runs out.
  *
  * @param raycaster The Raycaster instance to render.
  * @param camera The camera settings for rendering.
@@ -1094,92 +1203,104 @@ void raycast_render_textured(Raycaster*           raycaster,
                              int                  w,
                              int                  h,
                              const int*           background) {
-    /* Floor/ceiling pre-pass — covers every pixel so the wall loop below
-     * only needs to draw the wall slices themselves. */
-    render_floor_ceiling(raycaster, camera, renderer, w, h, background);
-
-    /* Per-column perpendicular wall distance for sprite occlusion testing. */
-    float* zBuffer = (float*) malloc((size_t) w * sizeof(float));
-    if (zBuffer) {
-        for (int i = 0; i < w; i++)
-            zBuffer[i] = 1e30f;
+    if (!raycaster || !camera || !renderer || !background || w <= 0 || h <= 0) {
+        return;
     }
 
-    float direction = atan2f(camera->dirY, camera->dirX) * (180.0f / M_PI);
+    /* zBuffer holds the perpendicular wall distance of each column for sprite occlusion testing. */
+    uint32_t* pixels  = (uint32_t*) malloc((size_t) w * h * sizeof(uint32_t));
+    float*    zBuffer = (float*) malloc((size_t) w * sizeof(float));
+    if (!pixels || !zBuffer) {
+        free(pixels);
+        free(zBuffer);
+        return;
+    }
+
+    /* Floor/ceiling pre-pass — covers every pixel so the wall loop below
+     * only needs to draw the wall slices themselves. */
+    CameraBasis basis = get_camera_basis(camera);
+    render_floor_ceiling(raycaster, camera, pixels, w, h, (uint32_t) *background);
 
     for (int x = 0; x < w; x++) {
-        float      angle = direction - (camera->fov / 2.0f) + (camera->fov * x) / w;
+        float      rayDirX;
+        float      rayDirY;
         RaycastHit hit;
-        raycast_cast_textured(raycaster, camera->posX, camera->posY, angle, &hit);
+        column_ray(&basis, x, w, &rayDirX, &rayDirY);
+        cast_ray(raycaster, camera->posX, camera->posY, rayDirX, rayDirY, &hit);
 
         /* Record wall depth so sprites can test occlusion later. */
-        if (zBuffer) {
-            zBuffer[x] = (hit.distance > 0.0f) ? hit.distance : 1e30f;
+        zBuffer[x] = hit.hit ? hit.distance : 1e30f;
+        if (!hit.hit) {
+            continue;
         }
 
-        int wallHeight = (hit.distance > 0.0f) ? (int) (h / (hit.distance + 0.0001f)) : 0;
-        int wallTop    = (h - wallHeight) / 2;
-        int wallBottom = wallTop + wallHeight;
+        float                 wallHeight = h / hit.distance;
+        int                   wallTop    = edge_to_pixel((h - wallHeight) / 2.0f, h);
+        int                   wallBottom = edge_to_pixel((h + wallHeight) / 2.0f, h);
+        const RaycastTexture* texture    = find_texture(raycaster, hit.textureId);
 
-        if (hit.textureId >= 0 && hit.textureId < raycaster->textureCount) {
-            RaycastTexture* texture = raycaster->textures[hit.textureId];
-            int             texX    = (int) (hit.wallX * texture->width);
-            if (texX < 0)
-                texX = 0;
-            if (texX >= texture->width)
-                texX = texture->width - 1;
-
-            for (int y = wallTop; y < wallBottom; y++) {
-                if (y < 0 || y >= h)
-                    continue;
-
-                float texY      = (float) (y - wallTop) / (float) wallHeight;
-                int   texYCoord = (int) (texY * texture->height);
-                if (texYCoord < 0)
-                    texYCoord = 0;
-                if (texYCoord >= texture->height)
-                    texYCoord = texture->height - 1;
-
-                int color = texture->pixels[texYCoord * texture->width + texX];
-
+        for (int y = wallTop; y < wallBottom; y++) {
+            uint32_t color = (uint32_t) hit.textureId;
+            if (texture) {
+                float v = 0.5f + ((float) y + 0.5f - (float) h / 2.0f) / wallHeight;
+                color   = sample_texture(texture, hit.wallX, v);
                 if (hit.side == 1) {
-                    int r = ((color >> 16) & 0xFF) / 2;
-                    int g = ((color >> 8) & 0xFF) / 2;
-                    int b = (color & 0xFF) / 2;
-                    int a = (color >> 24) & 0xFF;
-                    color = (a << 24) | (r << 16) | (g << 8) | b;
+                    /* Halve red, green and blue. */
+                    color = (color & 0xFF000000u) | ((color >> 1) & 0x007F7F7Fu);
                 }
-
-                raycast_set_draw_color(renderer, &color);
-                SDL_RenderPoint(renderer, x, y);
             }
-        } else {
-            int fallbackColor = (hit.textureId == -1) ? *background : hit.textureId;
-            raycast_set_draw_color(renderer, &fallbackColor);
-            SDL_RenderLine(renderer, x, wallTop, x, wallBottom);
+            pixels[(size_t) y * w + x] = color;
         }
     }
 
     /* Sprite pass: composite sprites in front of walls using the Z-buffer. */
-    if (zBuffer) {
-        render_sprites(raycaster, camera, renderer, w, h, zBuffer);
-        free(zBuffer);
+    render_sprites(raycaster, camera, pixels, w, h, zBuffer);
+    render_pixels(renderer, pixels, w, h);
+    free(zBuffer);
+    free(pixels);
+}
+
+/**
+ * @brief Fill a rectangle of map cells in 2D mode with the current draw color.
+ *
+ * The edges are rounded down to whole pixels so that neighboring cells leave no gaps, and the
+ * rectangle is at least one pixel wide and high.
+ *
+ * @param renderer The SDL_Renderer to use for rendering.
+ * @param x The x coordinate of the first cell.
+ * @param y The y coordinate of the first cell.
+ * @param w The number of cells in each row.
+ * @param h The number of rows.
+ * @param scale The size of a cell in pixels.
+ */
+static void render_cells(SDL_Renderer* renderer, int x, int y, int w, int h, float scale) {
+    SDL_FRect rect = { floorf(x * scale), floorf(y * scale), 0.0f, 0.0f };
+    rect.w         = SDL_max(floorf((x + w) * scale) - rect.x, 1.0f);
+    rect.h         = SDL_max(floorf((y + h) * scale) - rect.y, 1.0f);
+    if (rect.w == 1.0f && rect.h == 1.0f) {
+        SDL_RenderPoint(renderer, rect.x, rect.y); // Faster than a rectangle
+    } else {
+        SDL_RenderFillRect(renderer, &rect);
     }
 }
 
 /**
  * @brief Render the Raycaster map in 2D mode to the display.
  *
- * This function renders the Raycaster map in a 2D view using the provided SDL_Renderer.
+ * This function renders the Raycaster map in a 2D view using the provided SDL_Renderer, with the
+ * rays that raycast_render() and raycast_render_textured() cast from the camera.
+ *
+ * Nothing is drawn if raycaster, camera or renderer is NULL or the scale is not positive.
  *
  * @param raycaster The Raycaster instance to render.
- * @param camera The camera settings for rendering (currently unused).
+ * @param camera The camera whose position, direction and field of view the rays show.
  * @param renderer The SDL_Renderer to use for rendering.
- * @param w The width of the rendering area.
- * @param scale The scale factor for rendering the map.
- * @param background The background color to use for empty spaces.
- * @param wallColor The color to use for textures.
- * @param rayColor The color to use for rendering rays.
+ * @param w The number of rays to draw across the field of view.
+ * @param scale The size of a map cell in pixels.
+ * @param background The color to use for empty cells, or NULL to leave them undrawn.
+ * @param wallColor The color to use for the walls of a textured map, or NULL to leave them undrawn.
+ *                  Untextured maps use the color of each cell instead.
+ * @param rayColor The color to use for rendering rays, or NULL to draw no rays.
  */
 void raycast_render_2d(Raycaster*           raycaster,
                        const RaycastCamera* camera,
@@ -1189,48 +1310,51 @@ void raycast_render_2d(Raycaster*           raycaster,
                        const int*           background,
                        const int*           wallColor,
                        const int*           rayColor) {
+    if (!raycaster || !camera || !renderer || !(scale > 0.0f)) {
+        return;
+    }
+
     // Render the map
-    if (raycaster->textured) {
-        for (int y = 0; y < raycaster->height; y++) {
-            for (int x = 0; x < raycaster->width; x++) {
-                int textureID = raycaster->map[y * raycaster->width + x];
-                if (textureID == -1) {
-                    raycast_set_draw_color(renderer, background);
-                    SDL_FRect rect = { ((float) x) * scale, ((float) y) * scale, scale, scale };
-                    SDL_RenderFillRect(renderer, &rect);
-                } else {
-                    raycast_set_draw_color(renderer, wallColor);
-                    SDL_FRect rect = { ((float) x) * scale, ((float) y) * scale, scale, scale };
-                    SDL_RenderFillRect(renderer, &rect);
-                }
+    if (background) {
+        raycast_set_draw_color(renderer, background);
+        render_cells(renderer, 0, 0, raycaster->width, raycaster->height, scale);
+    }
+    for (int y = 0; y < raycaster->height; y++) {
+        const int* row = raycaster->map + y * raycaster->width;
+        int        end;
+        for (int x = 0; x < raycaster->width; x = end) {
+            // Draw neighboring cells with the same value as one rectangle
+            end = x + 1;
+            while (end < raycaster->width && row[end] == row[x]) {
+                end++;
             }
-        }
-    } else {
-        for (int y = 0; y < raycaster->height; y++) {
-            for (int x = 0; x < raycaster->width; x++) {
-                int color = raycaster->map[y * raycaster->width + x];
-                raycast_set_draw_color(renderer, (color == RAYCAST_EMPTY) ? background : &color);
-                SDL_RenderPoint(renderer, ((float) x) * scale, ((float) y) * scale);
+
+            const int* color = raycaster->textured ? wallColor : &row[x];
+            if (color && !is_empty(raycaster, row[x])) {
+                raycast_set_draw_color(renderer, color);
+                render_cells(renderer, x, y, end - x, 1, scale);
             }
         }
     }
 
     // Render the rays
-    int hit = RAYCAST_EMPTY;
+    if (!rayColor) {
+        return;
+    }
     raycast_set_draw_color(renderer, rayColor);
-    float direction = atan2f(camera->dirY, camera->dirX) * (180.0f / M_PI);
-    float startX    = direction - (camera->fov / 2);
-    float endX      = direction + (camera->fov / 2);
-    for (float angle = startX; angle <= endX; angle += ((float) camera->fov) / ((float) w)) {
-        float distance = raycast_cast(raycaster, camera->posX, camera->posY, angle, &hit);
-        if (distance == 0) {
-            distance = raycaster->width + raycaster->height;
-        }
+    CameraBasis basis = get_camera_basis(camera);
+    for (int x = 0; x < w; x++) {
+        float      rayDirX;
+        float      rayDirY;
+        RaycastHit hit;
+        column_ray(&basis, x, w, &rayDirX, &rayDirY);
+        cast_ray(raycaster, camera->posX, camera->posY, rayDirX, rayDirY, &hit);
+        float distance = hit.hit ? hit.distance : raycaster->width + raycaster->height;
         SDL_RenderLine(renderer,
                        camera->posX * scale,
                        camera->posY * scale,
-                       (camera->posX + cosf(angle * (M_PI / 180.0f)) * distance) * scale,
-                       (camera->posY + sinf(angle * (M_PI / 180.0f)) * distance) * scale);
+                       (camera->posX + rayDirX * distance) * scale,
+                       (camera->posY + rayDirY * distance) * scale);
     }
 }
 
@@ -1256,7 +1380,7 @@ void raycast_rotate_camera(RaycastCamera* camera, float angle) {
  * @param color Pointer to the int to use for setting the draw color.
  */
 void raycast_set_draw_color(SDL_Renderer* renderer, const int* color) {
-#define c ((int32_t) *color)
+    uint32_t c = (uint32_t) *color;
     SDL_SetRenderDrawColor(renderer, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >> 24) & 0xFF);
 }
 

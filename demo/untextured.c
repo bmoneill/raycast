@@ -9,12 +9,18 @@ static void demo(int, int, int, int);
 static int* expand_map(int*, int, int, int, int);
 
 int         demoMap[] = {
-    GREEN, GREEN, PURPLE, PURPLE, PURPLE, PURPLE, PURPLE, PURPLE, PURPLE, PURPLE, BLUE,  -1,
-    -1,    -1,    -1,     -1,     -1,     -1,     -1,     BLUE,   BLUE,   PURPLE, BLUE,  BLUE,
-    BLUE,  BLUE,  BLUE,   BLUE,   -1,     BLUE,   PURPLE, -1,     -1,     -1,     -1,    -1,
-    -1,    -1,    -1,     BLUE,   PURPLE, -1,     GREEN,  GREEN,  GREEN,  GREEN,  GREEN, -1,
-    -1,    BLUE,  PURPLE, -1,     -1,     -1,     -1,     -1,     -1,     -1,     -1,    BLUE,
-    BLUE,  BLUE,  BLUE,   BLUE,   BLUE,   BLUE,   BLUE,   BLUE,   BLUE,   BLUE,
+    GREEN,         GREEN,         PURPLE,        PURPLE,        PURPLE,        PURPLE,
+    PURPLE,        PURPLE,        PURPLE,        PURPLE,        BLUE,          RAYCAST_EMPTY,
+    RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY,
+    RAYCAST_EMPTY, BLUE,          BLUE,          PURPLE,        BLUE,          BLUE,
+    BLUE,          BLUE,          BLUE,          BLUE,          RAYCAST_EMPTY, BLUE,
+    PURPLE,        RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY,
+    RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY, BLUE,          PURPLE,        RAYCAST_EMPTY,
+    GREEN,         GREEN,         GREEN,         GREEN,         GREEN,         RAYCAST_EMPTY,
+    RAYCAST_EMPTY, BLUE,          PURPLE,        RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY,
+    RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY, RAYCAST_EMPTY, BLUE,
+    BLUE,          BLUE,          BLUE,          BLUE,          BLUE,          BLUE,
+    BLUE,          BLUE,          BLUE,          BLUE,
 };
 
 int main(int argc, char* argv[]) {

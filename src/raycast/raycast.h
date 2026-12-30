@@ -10,8 +10,10 @@
 
 /**
  * @brief Raycast empty (transparent) color
+ *
+ * The alpha is 0, so no opaque color is equal to it, and the value is too large to be a texture ID.
  */
-static const int RAYCAST_EMPTY = -1;
+#define RAYCAST_EMPTY 0x00FFFFFE
 
 /**
  * @brief Sprite collision radius in world units.
@@ -65,10 +67,11 @@ typedef struct {
  * @brief Information about a raycast hit
  */
 typedef struct {
-    float distance; //!< Distance to the hit point
+    float distance; //!< Distance to the hit point (always positive), or 0 if no wall was hit
     float wallX; //!< Position where the wall was hit (0.0 to 1.0)
     int   side; //!< Which side of the wall was hit (0 = vertical, 1 = horizontal)
-    int   textureId; //!< ID of the texture to use
+    int   textureId; //!< ID of the texture to use (value of the map cell), or -1 if no wall was hit
+    int   hit; //!< Non-zero if a wall was hit
 } RaycastHit;
 
 /**
@@ -109,9 +112,9 @@ typedef struct {
     float posY; //!< Y coordinate
     float dirX; //!< Direction vector x
     float dirY; //!< Direction vector y
-    float planeX; //!< Camera plane x
-    float planeY; //!< Camera plane y
-    int   fov; //!< Field of view in degrees
+    float planeX; //!< Camera plane x (not used by rendering, which derives the plane from fov)
+    float planeY; //!< Camera plane y (not used by rendering, which derives the plane from fov)
+    int   fov; //!< Horizontal field of view in degrees (rendering limits it to 1-179)
 } RaycastCamera;
 
 #ifdef __cplusplus
