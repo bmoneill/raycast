@@ -1,7 +1,9 @@
 var searchData=
 [
-  ['dirx_0',['dirX',['../structCameraBasis.html#ab1761c91e3594dec827fe60e992d2e1a',1,'CameraBasis::dirX()'],['../structRaycastSprite.html#ab1761c91e3594dec827fe60e992d2e1a',1,'RaycastSprite::dirX()'],['../structRaycastCamera.html#ab1761c91e3594dec827fe60e992d2e1a',1,'RaycastCamera::dirX()']]],
-  ['diry_1',['dirY',['../structCameraBasis.html#a72324d3d2f391a353c57aaa03b148d8d',1,'CameraBasis::dirY()'],['../structRaycastSprite.html#a72324d3d2f391a353c57aaa03b148d8d',1,'RaycastSprite::dirY()'],['../structRaycastCamera.html#a72324d3d2f391a353c57aaa03b148d8d',1,'RaycastCamera::dirY()']]],
-  ['dist_2',['dist',['../structSpriteOrder.html#a2578b368dad74bcd4a88bbeeb319a833',1,'SpriteOrder']]],
-  ['distance_3',['distance',['../structRaycastHit.html#a06f14a9abd47b91465f895d5259cdc1b',1,'RaycastHit']]]
+  ['camera_5fmax_5fstep_0',['CAMERA_MAX_STEP',['../raycast_8c.html#af1e99fcb74724733f6246a6b0da133f0',1,'raycast.c']]],
+  ['camerabasis_1',['CameraBasis',['../structCameraBasis.html',1,'']]],
+  ['ceilmap_2',['ceilMap',['../structRaycaster.html#a7f7ef5109bd70f2fb8c14a6b767822ab',1,'Raycaster']]],
+  ['collides_3',['collides',['../structRaycastSprite.html#af12dc6316a5114cf8e14840d6916339f',1,'RaycastSprite']]],
+  ['contents_4',['Table of Contents',['../index.html#autotoc_md0',1,'']]],
+  ['controls_5',['Controls',['../index.html#autotoc_md6',1,'']]]
 ];

@@ -25,6 +25,7 @@ var raycast_8h =
     [ "raycast_collides", "raycast_8h.html#a9e59eddf9b8ebb43dbc8896628907d4f", null ],
     [ "raycast_collides_sprites", "raycast_8h.html#afdc0f2be470e3362e3ea051a533e0e76", null ],
     [ "raycast_destroy", "raycast_8h.html#aa58f1a011a3e12428cde979356e647e4", null ],
+    [ "raycast_destroy_ptr", "raycast_8h.html#a50b5f4820999fa0bb2ad74b5672814dc", null ],
     [ "raycast_draw", "raycast_8h.html#abf39a86b1c4b018c0dc0046545acf7ed", null ],
     [ "raycast_erase", "raycast_8h.html#aa511c202dc11f8ec4f84851be5c9e4aa", null ],
     [ "raycast_get_cell", "raycast_8h.html#a81fd3e5550c8c436d1e9424567963036", null ],
