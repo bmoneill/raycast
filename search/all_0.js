@@ -1,6 +1,7 @@
 var searchData=
 [
-  ['c_0',['c',['../raycast_8c.html#aafc737ea9ef91f59cf9acd287fb8d085',1,'raycast.c']]],
-  ['ceilmap_1',['ceilMap',['../structRaycaster.html#a7f7ef5109bd70f2fb8c14a6b767822ab',1,'Raycaster']]],
-  ['collides_2',['collides',['../structRaycastSprite.html#af12dc6316a5114cf8e14840d6916339f',1,'RaycastSprite']]]
+  ['camera_5fmax_5fstep_0',['CAMERA_MAX_STEP',['../raycast_8c.html#af1e99fcb74724733f6246a6b0da133f0',1,'raycast.c']]],
+  ['camerabasis_1',['CameraBasis',['../structCameraBasis.html',1,'']]],
+  ['ceilmap_2',['ceilMap',['../structRaycaster.html#a7f7ef5109bd70f2fb8c14a6b767822ab',1,'Raycaster']]],
+  ['collides_3',['collides',['../structRaycastSprite.html#af12dc6316a5114cf8e14840d6916339f',1,'RaycastSprite']]]
 ];

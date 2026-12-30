@@ -1,5 +1,6 @@
 var annotated_dup =
 [
+    [ "CameraBasis", "structCameraBasis.html", "structCameraBasis" ],
     [ "RaycastCamera", "structRaycastCamera.html", "structRaycastCamera" ],
     [ "Raycaster", "structRaycaster.html", "structRaycaster" ],
     [ "RaycastHit", "structRaycastHit.html", "structRaycastHit" ],

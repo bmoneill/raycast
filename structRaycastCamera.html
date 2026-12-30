@@ -116,13 +116,13 @@ Data Fields</h2></td></tr>
 <tr class="memdesc:a72324d3d2f391a353c57aaa03b148d8d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Direction vector y.  <br /></td></tr>
 <tr class="separator:a72324d3d2f391a353c57aaa03b148d8d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af2e2fdfddbdb7d8d823d1a43cfc8eae6"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRaycastCamera.html#af2e2fdfddbdb7d8d823d1a43cfc8eae6">planeX</a></td></tr>
-<tr class="memdesc:af2e2fdfddbdb7d8d823d1a43cfc8eae6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Camera plane x.  <br /></td></tr>
+<tr class="memdesc:af2e2fdfddbdb7d8d823d1a43cfc8eae6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Camera plane x (not used by rendering, which derives the plane from fov)  <br /></td></tr>
 <tr class="separator:af2e2fdfddbdb7d8d823d1a43cfc8eae6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac2b3bd747ba8ded9ef8a25b7792140b5"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRaycastCamera.html#ac2b3bd747ba8ded9ef8a25b7792140b5">planeY</a></td></tr>
-<tr class="memdesc:ac2b3bd747ba8ded9ef8a25b7792140b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Camera plane y.  <br /></td></tr>
+<tr class="memdesc:ac2b3bd747ba8ded9ef8a25b7792140b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Camera plane y (not used by rendering, which derives the plane from fov)  <br /></td></tr>
 <tr class="separator:ac2b3bd747ba8ded9ef8a25b7792140b5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0e2c6074b080f7edcb7ed453e39b005b"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRaycastCamera.html#a0e2c6074b080f7edcb7ed453e39b005b">fov</a></td></tr>
-<tr class="memdesc:a0e2c6074b080f7edcb7ed453e39b005b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Field of view in degrees.  <br /></td></tr>
+<tr class="memdesc:a0e2c6074b080f7edcb7ed453e39b005b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Horizontal field of view in degrees (rendering limits it to 1-179)  <br /></td></tr>
 <tr class="separator:a0e2c6074b080f7edcb7ed453e39b005b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
@@ -172,7 +172,7 @@ Data Fields</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Field of view in degrees. </p>
+<p>Horizontal field of view in degrees (rendering limits it to 1-179) </p>
 
 </div>
 </div>
@@ -188,7 +188,7 @@ Data Fields</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Camera plane x. </p>
+<p>Camera plane x (not used by rendering, which derives the plane from fov) </p>
 
 </div>
 </div>
@@ -204,7 +204,7 @@ Data Fields</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Camera plane y. </p>
+<p>Camera plane y (not used by rendering, which derives the plane from fov) </p>
 
 </div>
 </div>
