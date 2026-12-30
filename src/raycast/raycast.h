@@ -24,6 +24,15 @@
 #define RAYCAST_SPRITE_COLLISION_RADIUS 0.3f
 
 /**
+ * @brief Wall collision radius in world units.
+ *
+ * This is the minimum distance raycast_move_camera_with_collision() keeps
+ * between the camera and walls.  It is less than half a cell, so one-cell-wide
+ * corridors stay passable.
+ */
+#define RAYCAST_WALL_COLLISION_RADIUS 0.2f
+
+/**
  * @brief Raycast direction type
  */
 typedef enum { RAYCAST_FORWARD, RAYCAST_BACKWARD, RAYCAST_LEFT, RAYCAST_RIGHT } RaycastDirection;
