@@ -124,6 +124,7 @@ static int demo(int w, int h, int fg, int bg) {
         raycaster->map[i] = demoMap[i];
     }
 
+    Uint64 ticks = SDL_GetTicksNS();
     while (running) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
@@ -137,7 +138,7 @@ static int demo(int w, int h, int fg, int bg) {
                 draw = 1;
             }
         }
-        handle_keypresses(keys, &camera, raycaster, 0.05f, &draw);
+        handle_keypresses(keys, &camera, raycaster, 3.0f, frame_time(&ticks), &draw);
 
         if (draw) {
             SDL_GetWindowSize(window, &w, &h);
