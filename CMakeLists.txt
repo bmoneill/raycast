@@ -33,10 +33,6 @@ if(NOT TARGET SDL3::SDL3)
 endif()
 if(NOT TARGET SDL3::SDL3)
   message(STATUS "Getting SDL3 from Github")
-  if(WIN32)
-    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
-    set(SDL_STATIC ON CACHE BOOL "" FORCE)
-  endif()
   # Install SDL3 next to raycast, since the installed library needs it
   set(SDL_INSTALL ${RAYCAST_INSTALL})
   set(SDL_TEST_LIBRARY OFF)
@@ -56,6 +52,16 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-unused-parameter -Wno-unused-function -
 if(RAYCAST_WERROR)
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Werror")
 endif()
+
+# Windows only finds a fetched SDL3.dll if it is next to the program
+function(Copy_SDL3 target)
+  if(WIN32 AND TARGET SDL3-shared)
+    add_custom_target(${target}_sdl3 ALL
+              COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3-shared> $<TARGET_FILE_DIR:${target}>
+      )
+    add_dependencies(${target}_sdl3 SDL3-shared ${target})
+  endif()
+endfunction()
 
 function(Build_Demo)
   add_subdirectory(demo)
