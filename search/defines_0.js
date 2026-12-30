@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['camera_5fmax_5fstep_0',['CAMERA_MAX_STEP',['../raycast_8c.html#af1e99fcb74724733f6246a6b0da133f0',1,'raycast.c']]]
+  ['min_5fhit_5fdistance_0',['MIN_HIT_DISTANCE',['../raycast_8c.html#a548f682b2c13e5f92fffdc6944634a62',1,'raycast.c']]]
 ];

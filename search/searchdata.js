@@ -7,7 +7,7 @@ var indexSectionsWithContent =
   4: "cdfhimpstwxy",
   5: "r",
   6: "r",
-  7: "cmr",
+  7: "mr",
   8: "l"
 };
 
