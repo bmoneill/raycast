@@ -1,0 +1,6 @@
+#ifndef RAYCAST_VERSION_H
+#define RAYCAST_VERSION_H
+
+#define RAYCAST_VERSION "@PROJECT_VERSION@"
+
+#endif

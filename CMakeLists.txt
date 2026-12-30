@@ -1,19 +1,20 @@
-cmake_minimum_required(VERSION 3.31.6)
-project("libraycast" C)
-include(CTest)
+cmake_minimum_required(VERSION 3.16...3.31)
+project("libraycast" VERSION 0.1.0 LANGUAGES C)
+
+# Whether raycast is built on its own or added by another project
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+  set(RAYCAST_TOP_LEVEL ON)
+else()
+  set(RAYCAST_TOP_LEVEL OFF)
+endif()
 
 option(TEST "Build tests" OFF)
+option(RAYCAST_WERROR "Treat compiler warnings as errors" OFF)
+option(RAYCAST_INSTALL "Generate install rules" ${RAYCAST_TOP_LEVEL})
 
-execute_process(
-    COMMAND git rev-parse --short HEAD
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    OUTPUT_VARIABLE GIT_COMMIT_HASH
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-
-# Version
-add_compile_definitions(RAYCAST_VERSION="${GIT_COMMIT_HASH}")
-
+if(RAYCAST_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
+endif()
 
 # SDL3
 include(FetchContent)
@@ -27,13 +28,19 @@ function(include_dependency libName gitURL gitTag)
 
   FetchContent_MakeAvailable(${libName})
 endfunction()
-find_package(SDL3 QUIET)
-if (NOT SDL3_FOUND)
+if(NOT TARGET SDL3::SDL3)
+  find_package(SDL3 QUIET)
+endif()
+if(NOT TARGET SDL3::SDL3)
   message(STATUS "Getting SDL3 from Github")
   if(WIN32)
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
   endif()
+  # Install SDL3 next to raycast, since the installed library needs it
+  set(SDL_INSTALL ${RAYCAST_INSTALL})
+  set(SDL_TEST_LIBRARY OFF)
+  set(RAYCAST_FETCHED_SDL3 ON)
   include_dependency(SDL3 https://github.com/libsdl-org/SDL.git release-3.2.18)
 else()
   message(STATUS "Using local SDL3")
@@ -43,21 +50,19 @@ endif()
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c99 -pedantic -D_DEFAULT_SOURCE -D_BSD_SOURCE -D_XOPEN_SOURCE=700 -D_FILE_OFFSET_BITS=64")
 
 # Warnings
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra -Wpedantic -Werror")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra -Wpedantic")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable -Wno-missing-field-initializers")
 
-function(Enable_Tests)
-  set(TEST ON CACHE INTERNAL "")
-endfunction()
+if(RAYCAST_WERROR)
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Werror")
+endif()
 
 function(Build_Demo)
   add_subdirectory(demo)
-  include_directories(demo)
 endfunction()
 
 function(Build_Library)
   add_subdirectory(src)
-  include_directories(src)
 endfunction()
 
 function(Build_Tests)
@@ -65,11 +70,11 @@ function(Build_Tests)
   add_subdirectory(test)
 endfunction()
 
-if(TEST)
-  Enable_Tests()
-  Build_Library()
-  Build_Tests()
-else()
-  Build_Library()
+Build_Library()
+if(RAYCAST_TOP_LEVEL)
   Build_Demo()
+  if(TEST)
+    include(CTest)
+    Build_Tests()
+  endif()
 endif()

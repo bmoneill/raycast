@@ -4,6 +4,11 @@
 #include <SDL3/SDL.h>
 #include <stdint.h>
 
+#ifdef __has_include
+#if __has_include("raycast_version.h")
+#include "raycast_version.h"
+#endif
+#endif
 #ifndef RAYCAST_VERSION
 #define RAYCAST_VERSION "unknown"
 #endif

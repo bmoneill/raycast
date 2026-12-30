@@ -29,7 +29,7 @@ rendering, as well as 2-D top-down "minimap" rendering.
 
 ### Requirements
 
-- [CMake](https://cmake.org/) 3.31.6 or higher
+- [CMake](https://cmake.org/) 3.16 or higher (3.24 on macOS if SDL3 is not installed)
 - A C99-compatible C compiler (e.g. GCC, Clang)
 - [SDL3](https://wiki.libsdl.org/SDL3/FrontPage)
 
