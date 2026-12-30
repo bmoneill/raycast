@@ -96,6 +96,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    Uint64 ticks = SDL_GetTicksNS();
     while (running) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
@@ -109,7 +110,7 @@ int main(int argc, char* argv[]) {
                 draw = 1;
             }
         }
-        handle_keypresses(keys, &camera, raycaster, 0.1f, &draw);
+        handle_keypresses(keys, &camera, raycaster, 6.0f, frame_time(&ticks), &draw);
 
         if (draw) {
             SDL_GetWindowSize(window, &w, &h);

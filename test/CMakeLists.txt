@@ -30,3 +30,6 @@ foreach(test_source ${test_sources})
   string(REPLACE "test_" "" test_name ${test_name})
   add_raycast_test(${test_name})
 endforeach()
+
+# All tests are in the same directory
+Copy_SDL3(raycast_tests)

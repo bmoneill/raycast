@@ -154,6 +154,7 @@ void           raycast_sprite_set_texture(RaycastSprite* sprite, RaycastTexture*
 bool           raycast_collides(Raycaster* raycaster, float x, float y);
 bool           raycast_collides_sprites(Raycaster* raycaster, float x, float y);
 void           raycast_destroy(Raycaster* raycaster);
+void           raycast_destroy_ptr(Raycaster* raycaster);
 int            raycast_get_cell(Raycaster* raycaster, int x, int y);
 int            raycast_set_cell(Raycaster* raycaster, int x, int y, int value);
 void           raycast_set_textured(Raycaster* raycaster, int textured);
