@@ -6,6 +6,7 @@
     <a href="https://github.com/bmoneill/raycast/actions/workflows/ci-windows.yml"><img src="https://github.com/bmoneill/raycast/actions/workflows/ci-windows.yml/badge.svg?branch=main" alt="Windows CI status" /></a>
     <a href="https://bmoneill.github.io/raycast"><img src="https://github.com/bmoneill/raycast/actions/workflows/doxygen.yml/badge.svg?branch=main" alt="Doxygen Status" /></a>
     <a href="https://github.com/bmoneill/raycast/actions/workflows/clang-format.yml"><img src="https://github.com/bmoneill/raycast/actions/workflows/clang-format.yml/badge.svg?branch=main" alt="Clang-format status" /></a>
+    <a href="https://coveralls.io/github/bmoneill/raycast?branch=main"><img src="https://coveralls.io/repos/github/bmoneill/raycast/badge.svg?branch=main" alt="Coverage status" /></a>
 </div>
 
 ## Table of Contents
