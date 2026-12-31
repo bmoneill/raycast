@@ -1,5 +1,6 @@
 vgcore.*
 build/
+build-bench/
 docs/
 .DS_Store
 

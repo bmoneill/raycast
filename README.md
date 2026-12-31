@@ -16,6 +16,7 @@
 - [Demos](#demos)
 - [Example](#example)
 - [Testing](#testing)
+- [Benchmark](#benchmark)
 - [Showcase](#showcase)
 - [Documentation](#documentation)
 - [Further Reading](#further-reading)
@@ -163,6 +164,38 @@ ctest --verbose
 
 To run the tests with AddressSanitizer and UndefinedBehaviorSanitizer (GCC or Clang),
 add `-DRAYCAST_SANITIZE=ON` to the first `cmake` command.
+
+<a name="benchmark"></a>
+## Benchmark
+
+Frame times by resolution, on an Apple A18 Pro with 8 GB of memory, running macOS 27.3.1
+on battery power, built with Apple clang 21 in Release mode:
+
+| Resolution | Untextured (ms) | Textured (ms) |
+|------------|----------------:|--------------:|
+| 320x240    |            0.03 |          0.20 |
+| 640x480    |            0.07 |          0.76 |
+| 800x600    |            0.11 |          1.21 |
+| 1280x720   |            0.37 |          2.47 |
+| 1920x1080  |            0.84 |          5.88 |
+| 2560x1440  |            2.03 |         12.16 |
+| 3840x2160  |            4.27 |         28.24 |
+
+Each value is the average frame time over one full turn of the camera (360 frames) in a
+20x20 room with pillars, and the median of 5 such turns. Frames are drawn with SDL's
+software renderer into an offscreen surface, so the times leave out presenting to a window
+and vsync, and do not show what a GPU renderer would do. The textured scene has 64x64
+textures on the walls, floor and ceiling. The untextured scene has the same walls but no
+floor or ceiling. Neither has sprites or a minimap.
+
+The machine was not idle, and other runs on it were slower, so treat these as a rough guide.
+To measure on your own machine (Linux or macOS):
+
+```shell
+bench/run.sh
+```
+
+It builds into `build-bench` and prints a table like the one above.
 
 <a name="showcase"></a>
 ## Showcase
