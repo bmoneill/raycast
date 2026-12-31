@@ -10,6 +10,7 @@ endif()
 
 option(TEST "Build tests" OFF)
 option(RAYCAST_WERROR "Treat compiler warnings as errors" OFF)
+option(RAYCAST_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(RAYCAST_INSTALL "Generate install rules" ${RAYCAST_TOP_LEVEL})
 
 if(RAYCAST_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -51,6 +52,11 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-unused-parameter -Wno-unused-function -
 
 if(RAYCAST_WERROR)
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Werror")
+endif()
+
+# Set after SDL3 is fetched, so that only raycast's own code is instrumented
+if(RAYCAST_SANITIZE)
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer")
 endif()
 
 # Windows only finds a fetched SDL3.dll if it is next to the program
