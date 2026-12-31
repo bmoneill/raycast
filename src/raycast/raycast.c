@@ -51,6 +51,22 @@ static bool is_empty(const Raycaster* raycaster, int cell) {
 }
 
 /**
+ * @brief Get the distance along a ray to where it leaves a cell on one axis.
+ *
+ * @param start The coordinate of the starting point on the axis.
+ * @param rayDir The component of the direction vector on the axis.
+ * @param cell The index of the cell on the axis.
+ * @return The distance in multiples of the direction vector, or INFINITY if the ray does not move
+ *         along the axis.
+ */
+static double next_boundary(float start, float rayDir, int cell) {
+    if (rayDir == 0) {
+        return INFINITY;
+    }
+    return ((double) cell + (rayDir > 0) - start) / rayDir;
+}
+
+/**
  * @brief Cast a ray along a direction vector using DDA.
  *
  * The distance is measured in multiples of the direction vector: the length of the ray for a unit
@@ -93,22 +109,25 @@ static void cast_ray(
         mapY--;
     }
 
-    float deltaDistX = (rayDirX == 0) ? 1e30f : fabsf(1.0f / rayDirX);
-    float deltaDistY = (rayDirY == 0) ? 1e30f : fabsf(1.0f / rayDirY);
-    float sideDistX  = ((stepX < 0) ? (x - mapX) : (mapX + 1.0f - x)) * deltaDistX;
-    float sideDistY  = ((stepY < 0) ? (y - mapY) : (mapY + 1.0f - y)) * deltaDistY;
-
-    // Perform DDA
-    int   side     = edgeX ? 0 : 1;
-    float distance = 0.0f;
-    bool  skip     = !edgeX && !edgeY;
+    // Perform DDA. Distances are doubles computed from the cell index, so that rounding errors do not
+    // build up along the ray.
+    double nextX    = next_boundary(x, rayDirX, mapX);
+    double nextY    = next_boundary(y, rayDirY, mapY);
+    int    side     = edgeX ? 0 : 1;
+    double distance = 0.0;
+    bool   skip     = !edgeX && !edgeY;
     while (mapX >= 0 && mapX < raycaster->width && mapY >= 0 && mapY < raycaster->height) {
         int cell = raycaster->map[mapY * raycaster->width + mapX];
         if (!skip && !is_empty(raycaster, cell)) {
-            float wallX    = (side == 0) ? y + distance * rayDirY : x + distance * rayDirX;
+            double wallX = (side == 0) ? y + distance * rayDirY : x + distance * rayDirX;
+            wallX -= floor(wallX);
+            // Keep textures unmirrored on the faces seen looking toward -x or +y
+            if ((side == 0) ? rayDirX < 0 : rayDirY > 0) {
+                wallX = 1.0 - wallX;
+            }
 
-            hit->distance  = (distance > MIN_HIT_DISTANCE) ? distance : MIN_HIT_DISTANCE;
-            hit->wallX     = wallX - floorf(wallX);
+            hit->distance  = (distance > MIN_HIT_DISTANCE) ? (float) distance : MIN_HIT_DISTANCE;
+            hit->wallX     = (float) wallX;
             hit->side      = side;
             hit->textureId = cell;
             hit->hit       = 1;
@@ -116,17 +135,48 @@ static void cast_ray(
         }
 
         skip = false;
-        if (sideDistX < sideDistY) {
-            sideDistX += deltaDistX;
-            mapX += stepX;
+        if (nextX < nextY) {
+            distance = nextX;
             side     = 0;
-            distance = (mapX - x + (1 - stepX) / 2) / rayDirX;
+            mapX += stepX;
+            nextX = next_boundary(x, rayDirX, mapX);
         } else {
-            sideDistY += deltaDistY;
-            mapY += stepY;
+            distance = nextY;
             side     = 1;
-            distance = (mapY - y + (1 - stepY) / 2) / rayDirY;
+            mapY += stepY;
+            nextY = next_boundary(y, rayDirY, mapY);
         }
+    }
+}
+
+/**
+ * @brief Get the direction vector of an angle.
+ *
+ * Multiples of 90 degrees give exact vectors. cosf() and sinf() would leave a tiny component that
+ * turns a ray running along a wall's edge into the wall.
+ *
+ * @param angle The angle in degrees.
+ * @param dirX Pointer to store the x component.
+ * @param dirY Pointer to store the y component.
+ */
+static void angle_direction(float angle, float* dirX, float* dirY) {
+    float turn = fmodf(angle, 360.0f);
+    if (turn == 0.0f) {
+        *dirX = 1.0f;
+        *dirY = 0.0f;
+    } else if (turn == 90.0f || turn == -270.0f) {
+        *dirX = 0.0f;
+        *dirY = 1.0f;
+    } else if (turn == 180.0f || turn == -180.0f) {
+        *dirX = -1.0f;
+        *dirY = 0.0f;
+    } else if (turn == 270.0f || turn == -90.0f) {
+        *dirX = 0.0f;
+        *dirY = -1.0f;
+    } else {
+        float radians = angle * (M_PI / 180.0f);
+        *dirX         = cosf(radians);
+        *dirY         = sinf(radians);
     }
 }
 
@@ -154,8 +204,10 @@ float raycast_cast(Raycaster* raycaster, float x, float y, float angle, int* hit
     }
 
     RaycastHit hit;
-    float      radians = angle * (M_PI / 180.0f);
-    cast_ray(raycaster, x, y, cosf(radians), sinf(radians), &hit);
+    float      dirX;
+    float      dirY;
+    angle_direction(angle, &dirX, &dirY);
+    cast_ray(raycaster, x, y, dirX, dirY, &hit);
     if (hit.hit) {
         *hitColor = hit.textureId;
     }
@@ -176,8 +228,10 @@ float raycast_cast(Raycaster* raycaster, float x, float y, float angle, int* hit
  * @param hit Pointer to store the hit information.
  */
 void raycast_cast_textured(Raycaster* raycaster, float x, float y, float angle, RaycastHit* hit) {
-    float radians = angle * (M_PI / 180.0f);
-    cast_ray(raycaster, x, y, cosf(radians), sinf(radians), hit);
+    float dirX;
+    float dirY;
+    angle_direction(angle, &dirX, &dirY);
+    cast_ray(raycaster, x, y, dirX, dirY, hit);
 }
 
 /**
@@ -189,6 +243,47 @@ void raycast_cast_textured(Raycaster* raycaster, float x, float y, float angle, 
  */
 static bool is_valid_size(int width, int height) {
     return width > 0 && height > 0 && width <= INT32_MAX / (int) sizeof(int) / height;
+}
+
+/**
+ * @brief Get the cells that a rectangle covers on one axis, clipped to the map.
+ *
+ * The first cell is the one containing @p start, and the number of cells is @p length rounded up.
+ * The range is empty if the length is not positive or either value is NaN.
+ *
+ * @param start The coordinate where the rectangle starts. May be far outside the map.
+ * @param length The size of the rectangle. May be infinite.
+ * @param limit The size of the map.
+ * @param first Pointer to store the first cell, from 0 to @p limit.
+ * @param end Pointer to store the cell after the last one, from 0 to @p limit.
+ */
+static void clip_span(float start, float length, int limit, int* first, int* end) {
+    double low  = floor((double) start);
+    double high = low + ceil((double) length);
+    *first      = !(low > 0) ? 0 : (low < limit) ? (int) low : limit;
+    *end        = !(high > 0) ? 0 : (high < limit) ? (int) high : limit;
+}
+
+/**
+ * @brief Set the value of every cell that a rectangle covers.
+ *
+ * @param raycaster The Raycaster instance that owns the cells.
+ * @param cells The wall, floor or ceiling map of the raycaster.
+ * @param rect The rectangle in map units.
+ * @param value The value to store.
+ */
+static void fill_cells(const Raycaster* raycaster, int* cells, const RaycastRect* rect, int value) {
+    int firstCol;
+    int endCol;
+    int firstRow;
+    int endRow;
+    clip_span(rect->x, rect->w, raycaster->width, &firstCol, &endCol);
+    clip_span(rect->y, rect->h, raycaster->height, &firstRow, &endRow);
+    for (int row = firstRow; row < endRow; row++) {
+        for (int col = firstCol; col < endCol; col++) {
+            cells[row * raycaster->width + col] = value;
+        }
+    }
 }
 
 /**
@@ -344,8 +439,8 @@ int raycast_remove_texture(Raycaster* raycaster, RaycastTexture* texture) {
  *
  * Registers the texture with the raycaster if it has not been added yet
  * (equivalent to calling raycast_add_texture()), then stamps every cell
- * inside @p rect with that texture's ID.  Cells outside the map bounds are
- * silently ignored.
+ * that @p rect covers, as raycast_draw() does, with that texture's ID.  Cells
+ * outside the map bounds are silently ignored.
  *
  * The texture pointer itself is the only thing needed here — it can be
  * created programmatically with raycast_texture_create() or loaded from a
@@ -364,14 +459,7 @@ int raycast_add_floor(Raycaster* raycaster, RaycastTexture* texture, const Rayca
     if (texId < 0) {
         return 1;
     }
-    for (int row = (int) rect->y; row < (int) (rect->y + rect->h); row++) {
-        for (int col = (int) rect->x; col < (int) (rect->x + rect->w); col++) {
-            if (col < 0 || col >= raycaster->width || row < 0 || row >= raycaster->height) {
-                continue;
-            }
-            raycaster->floorMap[row * raycaster->width + col] = texId;
-        }
-    }
+    fill_cells(raycaster, raycaster->floorMap, rect, texId);
     return 0;
 }
 
@@ -393,14 +481,7 @@ int raycast_add_ceiling(Raycaster* raycaster, RaycastTexture* texture, const Ray
     if (texId < 0) {
         return 1;
     }
-    for (int row = (int) rect->y; row < (int) (rect->y + rect->h); row++) {
-        for (int col = (int) rect->x; col < (int) (rect->x + rect->w); col++) {
-            if (col < 0 || col >= raycaster->width || row < 0 || row >= raycaster->height) {
-                continue;
-            }
-            raycaster->ceilMap[row * raycaster->width + col] = texId;
-        }
-    }
+    fill_cells(raycaster, raycaster->ceilMap, rect, texId);
     return 0;
 }
 
@@ -726,7 +807,8 @@ void raycast_set_textured(Raycaster* raycaster, int textured) {
  * @brief Draw a rectangle on the Raycaster map.
  *
  * This function fills a rectangle area on the Raycaster map with the specified color.
- * If the rectangle exceeds the bounds of the map, it will be clipped accordingly.
+ * The rectangle starts at the cell containing its top-left point and covers its width and height
+ * rounded up to whole cells. It is clipped to the bounds of the map.
  *
  * @param raycaster The Raycaster instance to draw on.
  * @param rect The rectangle to draw, defined by its top-left point and size.
@@ -736,15 +818,7 @@ void raycast_draw(Raycaster* raycaster, const RaycastRect* rect, const int* colo
     if (!raycaster || !rect || !color) {
         return;
     }
-    for (int i = 0; i < rect->h; i++) {
-        for (int j = 0; j < rect->w; j++) {
-            if (rect->x + j < 0 || rect->x + j >= raycaster->width || rect->y + i < 0
-                || rect->y + i >= raycaster->height) {
-                continue;
-            }
-            raycaster->map[(int) (rect->y + i) * raycaster->width + (int) (rect->x + j)] = *color;
-        }
-    }
+    fill_cells(raycaster, raycaster->map, rect, *color);
 }
 
 /**
@@ -834,6 +908,7 @@ int raycast_init_ptr(Raycaster* raycaster, int w, int h) {
     raycaster->height       = h;
     raycaster->textures     = NULL;
     raycaster->textureCount = 0;
+    raycaster->textured     = 0;
     raycaster->sprites      = NULL;
     raycaster->spriteCount  = 0;
     return 0;
@@ -906,10 +981,35 @@ static float wall_distance(Raycaster* raycaster, float x, float y) {
 }
 
 /**
+ * @brief Check whether a point is surrounded by walls.
+ *
+ * A point on the edge of a wall that also touches an empty cell is not.
+ *
+ * @param raycaster The Raycaster instance containing the map.
+ * @param x The x coordinate of the point.
+ * @param y The y coordinate of the point.
+ * @return true if every cell that touches the point is a wall or outside the map.
+ */
+static bool is_inside_wall(Raycaster* raycaster, float x, float y) {
+    // A point on a cell boundary also touches the cell before it
+    int firstI = (x == floorf(x)) ? -1 : 0;
+    int firstJ = (y == floorf(y)) ? -1 : 0;
+    for (int j = firstJ; j <= 0; j++) {
+        for (int i = firstI; i <= 0; i++) {
+            if (!raycast_collides(raycaster, floorf(x) + i, floorf(y) + j)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+/**
  * @brief Move the camera by a small offset unless a wall or sprite is in the way.
  *
  * An offset is rejected if it ends within the collision radius of a wall or sprite and
  * closer to it than before, so a camera that is already within the radius can move away.
+ * A camera that is not inside a wall cannot move into one, even from the wall's edge.
  *
  * @param raycaster The Raycaster instance containing the map and sprites.
  * @param camera The camera to move.
@@ -923,6 +1023,10 @@ static bool step_camera(Raycaster* raycaster, RaycastCamera* camera, float dx, f
     float wall = wall_distance(raycaster, x, y);
     if (wall < RAYCAST_WALL_COLLISION_RADIUS
         && wall < wall_distance(raycaster, camera->posX, camera->posY)) {
+        return false;
+    }
+    // The distance is 0 both on a wall's edge and inside it, so the check above allows this
+    if (is_inside_wall(raycaster, x, y) && !is_inside_wall(raycaster, camera->posX, camera->posY)) {
         return false;
     }
     if (raycast_collides_sprites(raycaster, x, y)
@@ -1491,12 +1595,29 @@ void raycast_render_2d(Raycaster*           raycaster,
         RaycastHit hit;
         column_ray(&basis, x, w, &rayDirX, &rayDirY);
         cast_ray(raycaster, camera->posX, camera->posY, rayDirX, rayDirY, &hit);
-        float distance = hit.hit ? hit.distance : raycaster->width + raycaster->height;
-        SDL_RenderLine(renderer,
-                       camera->posX * scale,
-                       camera->posY * scale,
-                       (camera->posX + rayDirX * distance) * scale,
-                       (camera->posY + rayDirY * distance) * scale);
+        float endX;
+        float endY;
+        if (hit.hit) {
+            endX = (camera->posX + rayDirX * hit.distance) * scale;
+            endY = (camera->posY + rayDirY * hit.distance) * scale;
+        } else if (camera->posX >= 0 && camera->posX <= raycaster->width && camera->posY >= 0
+                   && camera->posY <= raycaster->height) {
+            // End the ray on the last pixel before it leaves the map
+            float distanceX = (rayDirX == 0)
+                                  ? INFINITY
+                                  : ((rayDirX > 0) * raycaster->width - camera->posX) / rayDirX;
+            float distanceY = (rayDirY == 0)
+                                  ? INFINITY
+                                  : ((rayDirY > 0) * raycaster->height - camera->posY) / rayDirY;
+            float distance  = fminf(distanceX, distanceY);
+            endX            = fminf((camera->posX + rayDirX * distance) * scale,
+                         raycaster->width * scale - 1.0f);
+            endY            = fminf((camera->posY + rayDirY * distance) * scale,
+                         raycaster->height * scale - 1.0f);
+        } else {
+            continue; // A camera outside the map sees nothing
+        }
+        SDL_RenderLine(renderer, camera->posX * scale, camera->posY * scale, endX, endY);
     }
 }
 

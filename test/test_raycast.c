@@ -2,6 +2,7 @@
 
 #include "raycast/raycast.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -283,4 +284,58 @@ void test_raycast_add_and_remove_sprite(void) {
     raycast_sprite_destroy(first);
     TEST_ASSERT_EQUAL_INT(1, raycaster->spriteCount);
     TEST_ASSERT_EQUAL_PTR(second, raycaster->sprites[0]);
+}
+
+void test_raycast_fractional_rects_match(void) {
+    INIT(6, 1);
+    RaycastTexture* texture = raycast_texture_create(2, 2);
+    int             color   = 0xFF00FF00;
+    RaycastRect     rects[]
+        = { { 0.0f, 0.0f, 1.5f, 1.0f }, { 2.5f, 0.0f, 1.0f, 0.5f }, { 4.9f, 0.9f, 0.2f, 0.2f } };
+    for (int i = 0; i < 3; i++) {
+        raycast_draw(raycaster, &rects[i], &color);
+        raycast_add_floor(raycaster, texture, &rects[i]);
+        raycast_add_ceiling(raycaster, texture, &rects[i]);
+    }
+    int covered[] = { 1, 1, 1, 0, 1, 0 };
+    for (int x = 0; x < 6; x++) {
+        TEST_ASSERT_EQUAL_INT(covered[x], raycaster->map[x] == color);
+        TEST_ASSERT_EQUAL_INT(covered[x], raycaster->floorMap[x] == 0);
+        TEST_ASSERT_EQUAL_INT(covered[x], raycaster->ceilMap[x] == 0);
+    }
+}
+
+void test_raycast_oversized_rects_are_clipped(void) {
+    INIT(4, 4);
+    RaycastTexture* texture = raycast_texture_create(2, 2);
+    int             color   = 0xFF00FF00;
+    RaycastRect     all     = { -1e30f, -5.0f, INFINITY, 1e30f };
+    raycast_draw(raycaster, &all, &color);
+    raycast_add_floor(raycaster, texture, &all);
+    raycast_add_ceiling(raycaster, texture, &all);
+    for (int i = 0; i < 16; i++) {
+        TEST_ASSERT_EQUAL_INT(color, raycaster->map[i]);
+        TEST_ASSERT_EQUAL_INT(0, raycaster->floorMap[i]);
+        TEST_ASSERT_EQUAL_INT(0, raycaster->ceilMap[i]);
+    }
+
+    /* Rectangles that cover nothing */
+    RaycastRect none[]
+        = { { NAN, 0, 4, 4 },      { 0, 0, NAN, 4 },    { -INFINITY, 0, INFINITY, 4 },
+            { INFINITY, 0, 4, 4 }, { 0, 0, -1e30f, 4 }, { 1e30f, 0, 4, 4 } };
+    for (int i = 0; i < 6; i++) {
+        raycast_erase(raycaster, &none[i]);
+    }
+    for (int i = 0; i < 16; i++) {
+        TEST_ASSERT_EQUAL_INT(color, raycaster->map[i]);
+    }
+}
+
+void test_raycast_init_ptr_resets_textured(void) {
+    INIT(2, 2);
+    raycast_set_textured(raycaster, 1);
+    TEST_ASSERT_EQUAL_INT(0, raycast_init_ptr(raycaster, 2, 2));
+    TEST_ASSERT_FALSE(raycaster->textured);
+    raycast_set_cell(raycaster, 0, 0, -1); /* opaque white */
+    TEST_ASSERT_TRUE(raycast_collides(raycaster, 0.5f, 0.5f));
 }
