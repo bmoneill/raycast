@@ -527,3 +527,101 @@ void test_render_ignores_missing_arguments(void) {
     raycast_render_2d(raycaster, &camera, renderer, W, 0.0f, &background, NULL, NULL);
     TEST_ASSERT_EQUAL_INT(W * H, count_pixels(BLUE));
 }
+
+void test_cast_along_wall_edge(void) {
+    /* Walls that each ray runs along but does not enter */
+    float cases[][5] = {
+        /* x, y, angle, wall x, wall y */
+        { 5.0f, 5.5f, 90.0f, 4, 8 },   { 5.0f, 5.5f, 270.0f, 4, 2 },  { 5.5f, 5.0f, 180.0f, 2, 4 },
+        { 5.0f, 5.5f, -270.0f, 4, 8 }, { 5.5f, 5.0f, -180.0f, 2, 4 }, { 5.0f, 5.5f, -90.0f, 4, 2 },
+        { 5.0f, 5.5f, 450.0f, 4, 8 },
+    };
+    for (int i = 0; i < 7; i++) {
+        int        color = 0;
+        RaycastHit hit;
+        set_cells(0, 0, MAP_SIZE, MAP_SIZE, RAYCAST_EMPTY);
+        set_cells((int) cases[i][3], (int) cases[i][4], 1, 1, RED);
+        raycast_cast_textured(raycaster, cases[i][0], cases[i][1], cases[i][2], &hit);
+        TEST_ASSERT_FALSE(hit.hit);
+        TEST_ASSERT_EQUAL_FLOAT(
+            0.0f,
+            raycast_cast(raycaster, cases[i][0], cases[i][1], cases[i][2], &color));
+    }
+}
+
+void test_cast_is_accurate_on_large_maps(void) {
+    raycast_destroy(raycaster);
+    raycaster = raycast_init(4000, 4000);
+    TEST_ASSERT_NOT_NULL(raycaster);
+    set_cells(3999, 0, 1, 4000, RED);
+    set_cells(0, 3999, 4000, 1, RED);
+
+    /* Every ray hits the far wall that the exact intersection gives. The last case is a ray that
+     * passes close enough to a cell corner for accumulated rounding errors to change its path. */
+    for (int i = 1; i <= 2000; i++) {
+        float      x       = (i < 2000) ? 0.5f : 291.670013f;
+        float      y       = (i < 2000) ? 0.5f : 958.003967f;
+        float      angle   = (i < 2000) ? 0.045f * i : 39.3603592f;
+        float      radians = angle * (3.14159265358979323846 / 180.0f);
+        double     alongX  = (3999.0 - x) / cosf(radians);
+        double     alongY  = (3999.0 - y) / sinf(radians);
+        double     nearest = (alongX < alongY) ? alongX : alongY;
+        RaycastHit hit;
+        raycast_cast_textured(raycaster, x, y, angle, &hit);
+        TEST_ASSERT_TRUE(hit.hit);
+        TEST_ASSERT_EQUAL_INT(alongX < alongY ? 0 : 1, hit.side);
+        TEST_ASSERT_FLOAT_WITHIN(0.001f, (float) nearest, hit.distance);
+    }
+}
+
+void test_wall_textures_are_not_mirrored(void) {
+    /* The left half of the texture is red and the right half green. */
+    RaycastTexture* texture = add_texture(RED);
+    add_texture(BLACK);
+    for (int i = 0; i < 4 * 4; i++) {
+        texture->pixels[i] = (i % 4 < 2) ? RED : GREEN;
+    }
+    set_cells(10, 10, 1, 1, 0);
+
+    float views[][4] = {
+        { 8.5f, 10.5f, 1, 0 },
+        { 12.5f, 10.5f, -1, 0 },
+        { 10.5f, 8.5f, 0, 1 },
+        { 10.5f, 12.5f, 0, -1 },
+    };
+    int background = BLACK;
+    for (int i = 0; i < 4; i++) {
+        RaycastCamera camera = { views[i][0], views[i][1], views[i][2], views[i][3], 0, 0, 90 };
+        raycast_render_textured(raycaster, &camera, renderer, W, H, &background);
+        /* Horizontal faces are drawn at half brightness. */
+        int red   = (views[i][2] != 0) ? RED : (int) 0xFF7F0000;
+        int green = (views[i][2] != 0) ? GREEN : (int) 0xFF007F00;
+        TEST_ASSERT_EQUAL_HEX32(red, pixel(W / 2 - 10, H / 2));
+        TEST_ASSERT_EQUAL_HEX32(green, pixel(W / 2 + 10, H / 2));
+    }
+}
+
+void test_render_2d_rays_stop_at_map_edge(void) {
+    int background = BLACK;
+    int rayColor   = RED;
+    raycast_destroy(raycaster);
+    raycaster            = raycast_init(10, 10);
+
+    float positions[][2] = { { 5.0f, 5.0f }, { -1.0f, 5.0f } };
+    for (int i = 0; i < 2; i++) {
+        for (int dir = 0; dir < 4; dir++) {
+            RaycastCamera camera = { positions[i][0],
+                                     positions[i][1],
+                                     (float) ((dir == 0) - (dir == 1)),
+                                     (float) ((dir == 2) - (dir == 3)),
+                                     0,
+                                     0,
+                                     90 };
+            clear(BLUE);
+            raycast_render_2d(raycaster, &camera, renderer, 50, 4.0f, &background, NULL, &rayColor);
+            /* The map is 40 x 40 pixels. Nothing is drawn beside or below it. */
+            TEST_ASSERT_EQUAL_INT(W * H - 40 * 40, count_pixels(BLUE));
+            TEST_ASSERT_EQUAL_INT(i == 0, count_pixels(RED) > 0);
+        }
+    }
+}

@@ -286,3 +286,28 @@ void test_large_map(void) {
     move(RAYCAST_FORWARD, 1e9f);
     TEST_ASSERT_FLOAT_WITHIN(0.1f + 0.05f, 700.0f - WALL_RADIUS, camera.posX);
 }
+
+void test_does_not_enter_wall_from_edge(void) {
+    /* Room with walls around it: (1, 1) is on the corner of the walls. */
+    init_map(10, 10);
+    add_wall(0, 0, 10, 1);
+    add_wall(0, 9, 10, 1);
+    add_wall(0, 0, 1, 10);
+    add_wall(9, 0, 1, 10);
+    float starts[][2] = { { 1, 1 }, { 9, 9 }, { 9, 5 }, { 5, 9 }, { 1, 5 } };
+    for (int i = 0; i < 5; i++) {
+        for (int dirX = -1; dirX <= 1; dirX++) {
+            for (int dirY = -1; dirY <= 1; dirY++) {
+                set_camera(starts[i][0], starts[i][1], dirX, dirY);
+                move(RAYCAST_FORWARD, 30.0f);
+                TEST_ASSERT_TRUE(camera.posX >= 1.0f && camera.posX <= 9.0f);
+                TEST_ASSERT_TRUE(camera.posY >= 1.0f && camera.posY <= 9.0f);
+            }
+        }
+    }
+
+    /* The camera can still move away from the edge. */
+    set_camera(1.0f, 1.0f, 1.0f, 1.0f);
+    move(RAYCAST_FORWARD, 2.0f);
+    assert_position(3.0f, 3.0f);
+}
