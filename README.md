@@ -160,6 +160,9 @@ cd build
 ctest --verbose
 ```
 
+To run the tests with AddressSanitizer and UndefinedBehaviorSanitizer (GCC or Clang),
+add `-DRAYCAST_SANITIZE=ON` to the first `cmake` command.
+
 <a name="showcase"></a>
 ## Showcase
 
