@@ -102,6 +102,7 @@ Table of Contents</h2>
 <li><a class="el" href="#demos">Demos</a></li>
 <li><a class="el" href="#example">Example</a></li>
 <li><a class="el" href="#testing">Testing</a></li>
+<li><a class="el" href="#benchmark">Benchmark</a></li>
 <li><a class="el" href="#showcase">Showcase</a></li>
 <li><a class="el" href="#documentation">Documentation</a></li>
 <li><a class="el" href="#further-reading">Further Reading</a></li>
@@ -242,26 +243,52 @@ Linux / macOS</h3>
 <div class="line">cd build</div>
 <div class="line">ctest --verbose</div>
 </div><!-- fragment --><p>To run the tests with AddressSanitizer and UndefinedBehaviorSanitizer (GCC or Clang), add <span class="tt">-DRAYCAST_SANITIZE=ON</span> to the first <span class="tt">cmake</span> command.</p>
-<p><a class="anchor" id="showcase"></a> </p>
+<p><a class="anchor" id="benchmark"></a> </p>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md11"></a>
+Benchmark</h2>
+<p>Frame times by resolution, on an Apple A18 Pro with 8 GB of memory, running macOS 27.3.1 on battery power, built with Apple clang 21 in Release mode:</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Resolution  </th><th class="markdownTableHeadRight">Untextured (ms)  </th><th class="markdownTableHeadRight">Textured (ms)  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">320x240  </td><td class="markdownTableBodyRight">0.03  </td><td class="markdownTableBodyRight">0.20  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">640x480  </td><td class="markdownTableBodyRight">0.07  </td><td class="markdownTableBodyRight">0.76  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">800x600  </td><td class="markdownTableBodyRight">0.11  </td><td class="markdownTableBodyRight">1.21  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">1280x720  </td><td class="markdownTableBodyRight">0.37  </td><td class="markdownTableBodyRight">2.47  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">1920x1080  </td><td class="markdownTableBodyRight">0.84  </td><td class="markdownTableBodyRight">5.88  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">2560x1440  </td><td class="markdownTableBodyRight">2.03  </td><td class="markdownTableBodyRight">12.16  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">3840x2160  </td><td class="markdownTableBodyRight">4.27  </td><td class="markdownTableBodyRight">28.24  </td></tr>
+</table>
+<p>Each value is the average frame time over one full turn of the camera (360 frames) in a 20x20 room with pillars, and the median of 5 such turns. Frames are drawn with SDL's software renderer into an offscreen surface, so the times leave out presenting to a window and vsync, and do not show what a GPU renderer would do. The textured scene has 64x64 textures on the walls, floor and ceiling. The untextured scene has the same walls but no floor or ceiling. Neither has sprites or a minimap.</p>
+<p>The machine was not idle, and other runs on it were slower, so treat these as a rough guide. To measure on your own machine (Linux or macOS):</p>
+<div class="fragment"><div class="line">bench/run.sh</div>
+</div><!-- fragment --><p>It builds into <span class="tt">build-bench</span> and prints a table like the one above.</p>
+<p><a class="anchor" id="showcase"></a> </p>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md12"></a>
 Showcase</h2>
 <p><img src="https://github.com/bmoneill/largegifs/blob/main/raycast-demo.gif?raw=true" alt="Textured 3D View" class="inline"/></p>
 <p><a class="anchor" id="documentation"></a> </p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md12"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md13"></a>
 Documentation</h2>
 <p><a href="https://bmoneill.github.io/raycast/">Library documentation is available here</a>.</p>
 <p><a class="anchor" id="further-reading"></a> </p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md13"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md14"></a>
 Further Reading</h2>
 <ul>
 <li><a href="https://lodev.org/cgtutor/raycasting.html">Lode's Computer Graphics Tutorial</a></li>
 </ul>
 <p><a class="anchor" id="bugs"></a> </p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md14"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md15"></a>
 Bugs</h2>
 <p>If you find a bug, submit an issue, PR, or email me with a description and/or patch.</p>
 <p><a class="anchor" id="license"></a> </p>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md15"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md16"></a>
 License</h2>
 <p>Copyright (c) 2025-2026 Ben O'Neill <a href="#" onclick="location.href='mai'+'lto:'+'ben'+'@o'+'nei'+'ll'+'.sh'; return false;">ben@o<span class="obfuscator">.nosp@m.</span>neil<span class="obfuscator">.nosp@m.</span>l.sh</a>. This work is released under the terms of the MIT License. See <a href="https://github.com/bmoneill/raycast/blob/main/LICENSE">LICENSE</a> for the license terms. </p>
 </div></div><!-- PageDoc -->
