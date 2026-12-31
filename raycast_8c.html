@@ -282,7 +282,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Fill a rectangular region of the floor map with a texture. </p>
-<p>Registers the texture with the raycaster if it has not been added yet (equivalent to calling <a class="el" href="#a7f1ca0296e057e98ba5c1cf1d7b66b45" title="Add a texture to the raycaster.">raycast_add_texture()</a>), then stamps every cell inside <code class="param">rect</code> with that texture's ID. Cells outside the map bounds are silently ignored.</p>
+<p>Registers the texture with the raycaster if it has not been added yet (equivalent to calling <a class="el" href="#a7f1ca0296e057e98ba5c1cf1d7b66b45" title="Add a texture to the raycaster.">raycast_add_texture()</a>), then stamps every cell that <code class="param">rect</code> covers, as <a class="el" href="#abf39a86b1c4b018c0dc0046545acf7ed" title="Draw a rectangle on the Raycaster map.">raycast_draw()</a> does, with that texture's ID. Cells outside the map bounds are silently ignored.</p>
 <p>The texture pointer itself is the only thing needed here — it can be created programmatically with <a class="el" href="#ad0079ac048fca241fe056340ab078a77" title="Create a new texture.">raycast_texture_create()</a> or loaded from a BMP file with <a class="el" href="#ab50e582d5861ab1f7f3226496d314a46" title="Load a texture from a BMP file.">raycast_texture_load_file()</a>.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
@@ -612,7 +612,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Draw a rectangle on the <a class="el" href="structRaycaster.html" title="Raycaster structure.">Raycaster</a> map. </p>
-<p>This function fills a rectangle area on the <a class="el" href="structRaycaster.html" title="Raycaster structure.">Raycaster</a> map with the specified color. If the rectangle exceeds the bounds of the map, it will be clipped accordingly.</p>
+<p>This function fills a rectangle area on the <a class="el" href="structRaycaster.html" title="Raycaster structure.">Raycaster</a> map with the specified color. The rectangle starts at the cell containing its top-left point and covers its width and height rounded up to whole cells. It is clipped to the bounds of the map.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">raycaster</td><td>The <a class="el" href="structRaycaster.html" title="Raycaster structure.">Raycaster</a> instance to draw on. </td></tr>
