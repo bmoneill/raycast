@@ -1,6 +1,9 @@
 name: macOS CI
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 env:
   BUILD_TYPE: Debug
 
